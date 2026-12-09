@@ -946,3 +946,80 @@ if (Sync.on()) Sync.now();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Sync.now(); else if (Sync.timer) { clearTimeout(Sync.timer); Sync.now(); } });
 
 route();
+
+/* ===================== Slovníček: najeď / klepni na veličinu nebo zkratku ===================== */
+const GLOSS = {
+  n: ['Počet řádků', 'kolik záznamů (řádků) má relace {R}'],
+  b: ['Blokovací faktor', 'kolik řádků relace {R} se vejde na 1 stránku: ⌊BLOCKSIZE / ROWAVG⌋'],
+  p: ['Počet stránek', 'na kolika stránkách leží relace {R}: ⌈n / b⌉ – čtení celé relace stojí p I/O'],
+  bI: ['Záznamů indexu na stránku', 'kolik položek indexu (klíč + ROWID) se vejde do 1 listové stránky'],
+  fI: ['Větvení indexu (fan-out)', 'kolik potomků má vnitřní uzel B+ stromu'],
+  pI: ['Stránky indexu', 'počet listových stránek indexu'],
+  I: ['Hloubka indexu', 'kolik I/O stojí sestup od kořene k listu: ⌈log n / log f_I⌉'],
+  M: ['Paměť', 'počet stránek (bufferů) v paměti, které má operace k dispozici'],
+  k: ['Vyhovující řádky', 'kolik řádků splní podmínku (výsledek selekce)'],
+  V: ['Počet různých hodnot', 'kolik různých hodnot má atribut A v relaci R; rovnost vybere ≈ n / V řádků'],
+  BLOCKSIZE: ['Velikost stránky', 'velikost jednoho bloku na disku v bajtech'],
+  ROWAVG: ['Průměrná délka řádku', 'průměrná velikost jednoho záznamu v bajtech'],
+  IOT: ['Index-Organized Table', 'tabulka uložená přímo v listech B+ stromu primárního klíče – rovnost na klíči stojí jen I'],
+  FLWOR: ['FLWOR', 'kostra XQuery: for – let – where – order by – return'],
+  MQL: ['MongoDB Query Language', 'dotazovací jazyk MongoDB (find, update, aggregate…)'],
+  'I/O': ['I/O operace', 'přečtení nebo zápis jedné stránky z disku – jednotka, ve které počítáme cenu'],
+};
+function glossLookup(letter, sub) {
+  const g = GLOSS[letter + (sub || '')] || GLOSS[letter]; if (!g) return null;
+  const rel = sub && !GLOSS[letter + sub] && sub !== 'R' ? sub : 'R';
+  return { t: g[0], d: g[1].replace('{R}', rel) };
+}
+function glossOf(el) {
+  if (el.dataset.g) { const [a, b] = el.dataset.g.split('|'); return glossLookup(a, b); }
+  const m = (el.className.match(/\bk-(\w)\b/) || [])[1]; if (!m) return null;
+  const sub = (el.querySelector('sub') || {}).textContent || '';
+  return glossLookup({ n: 'n', b: 'b', p: 'p', i: 'I', m: 'M', k: 'k', f: 'f', v: 'V' }[m] || m, sub.split(',')[0]);
+}
+const GL_RE = /\b([nbpf])_([A-Za-z]{1,6})\b|\b(IOT|FLWOR|BLOCKSIZE|ROWAVG|MQL)\b|\bI\/O\b/g;
+function glossify(root) {
+  if (!root) return;
+  const skip = 'pre,textarea,input,button,a,svg,.k,.gl,code.nogl,#ai';
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+  while (tw.nextNode()) { const t = tw.currentNode; if (t.parentElement && !t.parentElement.closest(skip) && (GL_RE.lastIndex = 0, GL_RE.test(t.data))) nodes.push(t); }
+  nodes.forEach(t => {
+    const f = document.createDocumentFragment(); let last = 0; GL_RE.lastIndex = 0; let m;
+    while ((m = GL_RE.exec(t.data))) {
+      f.append(t.data.slice(last, m.index));
+      const s = document.createElement('span'); s.className = 'gl'; s.textContent = m[0];
+      s.dataset.g = m[1] ? (m[1] === 'f' || m[1] === 'b' || m[1] === 'p') && m[2] === 'I' ? m[1] + 'I|' : m[1] + '|' + m[2] : m[0];
+      f.append(s); last = m.index + m[0].length;
+    }
+    f.append(t.data.slice(last)); t.replaceWith(f);
+  });
+  // x<sub>Y</sub> mimo barevné symboly
+  $$('sub', root).forEach(sub => {
+    if (sub.closest(skip)) return;
+    const prev = sub.previousSibling; if (!prev || prev.nodeType !== 3) return;
+    const m = prev.data.match(/(^|[^A-Za-z])([nbpf])$/); if (!m) return;
+    prev.data = prev.data.slice(0, -1);
+    const s = document.createElement('span'); s.className = 'gl'; s.textContent = m[2];
+    const key = m[2] + (sub.textContent === 'I' ? 'I' : '');
+    s.dataset.g = GLOSS[key] && key.length > 1 ? key + '|' : m[2] + '|' + sub.textContent;
+    sub.replaceWith(s); s.appendChild(sub);
+  });
+}
+(function glossInit() {
+  const tip = document.createElement('div'); tip.id = 'gltip'; tip.hidden = true; document.body.appendChild(tip);
+  let cur = null;
+  const show = el => {
+    const g = glossOf(el); if (!g) return;
+    cur = el; tip.innerHTML = `<b>${el.innerHTML.replace(/<button[\s\S]*$/, '')}</b> · ${esc(g.t)}<br><span>${esc(g.d)}</span>`; tip.hidden = false;
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+    tip.style.top = (r.top - h - 8 > 0 ? r.top - h - 8 : r.bottom + 8) + 'px';
+  };
+  const hide = () => { tip.hidden = true; cur = null; };
+  const target = e => e.target.closest && e.target.closest('.k, .gl');
+  document.addEventListener('mouseover', e => { if (isTouch) return; const el = target(e); if (el) show(el); else if (cur) hide(); });
+  document.addEventListener('click', e => { const el = target(e); if (el && el !== cur) { show(el); } else hide(); });
+  addEventListener('scroll', hide, { passive: true });
+  let q = false;
+  new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; glossify($("#view")); }); }).observe($("#main") || document.body, { childList: true, subtree: true });
+})();
