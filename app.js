@@ -45,39 +45,39 @@ function renderNav() {
   const link = (href, label, c, mini) => `<a class="nav ${h.startsWith(href) ? 'active' : ''}" href="${href}" style="--c:${c || 'var(--accent)'}"><span class="dot"></span>${label}${mini ? `<span class="mini">${mini}</span>` : ''}</a>`;
   $('#side').innerHTML = `
   <h1>NI-PDB písemka</h1><div class="sub">SQL · Mongo · Cypher · XPath — 30 b.</div>
-  ${link('#/home', '🏠 Start here')}
-  <div class="grp">Topics</div>
+  ${link('#/home', '🏠 Začni tady')}
+  <div class="grp">Témata</div>
   ${Object.entries(TOPICS).map(([k, t]) => link('#/t/' + k, t.icon + ' ' + t.short, t.color, topicProgress(k).pct + '%')).join('')}
-  <div class="grp">Train</div>
-  ${link('#/flash', '🃏 Flashcards')}${link('#/quiz', '❓ Quick quiz')}${link('#/mock', '⏱️ Mock exam')}
-  <div class="grp">Bring to the exam</div>
-  ${link('#/cheat', '📄 Cheat sheet (print)')}
-  <div class="grp">Devices</div>
-  ${link('#/sync', '🔄 Sync progress', null, Sync.on() ? '✓' : '')}
-  <div class="grp">Settings</div>
-  <a class="nav" href="javascript:void(0)" id="themeBtn"><span class="dot"></span>🌓 Light / dark</a>
-  <a class="nav" href="javascript:void(0)" id="focusBtn"><span class="dot"></span>🎯 Focus mode</a>`;
+  <div class="grp">Trénink</div>
+  ${link('#/flash', '🃏 Kartičky')}${link('#/quiz', '❓ Rychlý kvíz')}${link('#/mock', '⏱️ Zkušební písemka')}
+  <div class="grp">Na písemku</div>
+  ${link('#/cheat', '📄 Tahák (tisk)')}
+  <div class="grp">Zařízení</div>
+  ${link('#/sync', '🔄 Synchronizace', null, Sync.on() ? '✓' : '')}
+  <div class="grp">Nastavení</div>
+  <a class="nav" href="javascript:void(0)" id="themeBtn"><span class="dot"></span>🌓 Světlý / tmavý</a>
+  <a class="nav" href="javascript:void(0)" id="focusBtn"><span class="dot"></span>🎯 Režim soustředění</a>`;
   $('#themeBtn').onclick = () => { document.body.classList.toggle('light'); S.theme = document.body.classList.contains('light') ? 'light' : 'dark'; save(); };
-  $('#focusBtn').onclick = () => { document.body.classList.toggle('focus'); toast(document.body.classList.contains('focus') ? '🎯 Focus mode on – sidebar dimmed' : 'Focus mode off'); };
+  $('#focusBtn').onclick = () => { document.body.classList.toggle('focus'); toast(document.body.classList.contains('focus') ? '🎯 Režim soustředění zapnut – menu ztlumeno' : 'Režim soustředění vypnut'); };
 }
 function renderTop() {
   const el = $('.topbar'); if (!el) return;
   const pct = S.xp % 100;
   el.innerHTML = `<button class="pill" id="menuBtn" aria-label="Menu">☰</button><div class="xp">⚡ Lv ${level()} <div class="xpbar"><i style="width:${pct}%"></i></div> ${S.xp} XP</div>
-   <button class="pill" id="oneThing" title="Overwhelmed? Get one small next step">🎲<span class="hide-m"> Just give me ONE thing</span><span class="show-m"> 1 thing</span></button>
-   <span class="spacer"></span>${examCountdown()}${Sync.on() ? `<a class="pill" href="#/sync" id="syncPill" title="Progress sync" style="text-decoration:none">${Sync.badge()}</a>` : ''}`;
+   <button class="pill" id="oneThing" title="Zahlcený/á? Dej mi jeden malý krok">🎲<span class="hide-m"> Dej mi JEDNU věc</span><span class="show-m"> 1 věc</span></button>
+   <span class="spacer"></span>${examCountdown()}${Sync.on() ? `<a class="pill" href="#/sync" id="syncPill" title="Synchronizace postupu" style="text-decoration:none">${Sync.badge()}</a>` : ''}`;
   $('#oneThing').onclick = oneThing;
   $('#menuBtn').onclick = () => document.body.classList.toggle('menu');
 }
 function examCountdown() {
-  if (!S.exam) return '<span class="muted hide-m" style="font-size:.85rem">Set your exam date on the Start page</span>';
+  if (!S.exam) return '<span class="muted hide-m" style="font-size:.85rem">Nastav datum písemky na úvodní stránce</span>';
   const d = Math.round((new Date(S.exam + 'T00:00') - new Date(new Date().toDateString())) / 864e5);
-  return `<span class="pill">📅 ${d > 0 ? d + '<span class="hide-m"> day' + (d > 1 ? 's' : '') + ' to go</span><span class="show-m">d</span>' : d === 0 ? 'Exam TODAY – you got this 💪' : 'exam done'}</span>`;
+  return `<span class="pill">📅 ${d > 0 ? d + '<span class="hide-m"> ' + (d === 1 ? 'den' : d < 5 ? 'dny' : 'dní') + ' do písemky</span><span class="show-m"> d</span>' : d === 0 ? 'Písemka DNES – zvládneš to 💪' : 'písemka za tebou'}</span>`;
 }
 function oneThing() {
-  for (const t of Object.keys(TOPICS)) { const i = LESSONS[t].findIndex((_, i) => !S.done[t + ':' + i]); if (i >= 0) { S.pos[t] = i; save(); location.hash = '#/t/' + t + '/learn'; route(); toast('👉 One card. ~' + LESSONS[t][i].min + ' min. That\'s all.'); return; } }
-  for (const t of Object.keys(TOPICS)) { const i = PRACTICE[t].findIndex((_, i) => !S.solved[t + ':' + i]); if (i >= 0) { location.hash = '#/t/' + t + '/practice'; route(); setTimeout(() => { const d = $('#task-' + i); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 50); toast('👉 One task. Just this one.'); return; } }
-  location.hash = '#/mock'; route(); toast('Everything done – try a mock exam!');
+  for (const t of Object.keys(TOPICS)) { const i = LESSONS[t].findIndex((_, i) => !S.done[t + ':' + i]); if (i >= 0) { S.pos[t] = i; save(); location.hash = '#/t/' + t + '/learn'; route(); toast('👉 Jedna kartička. ~' + LESSONS[t][i].min + ' min. Nic víc.'); return; } }
+  for (const t of Object.keys(TOPICS)) { const i = PRACTICE[t].findIndex((_, i) => !S.solved[t + ':' + i]); if (i >= 0) { location.hash = '#/t/' + t + '/practice'; route(); setTimeout(() => { const d = $('#task-' + i); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 50); toast('👉 Jeden příklad. Jen tenhle.'); return; } }
+  location.hash = '#/mock'; route(); toast('Všechno hotovo – zkus zkušební písemku!');
 }
 
 /* ===================== router ===================== */
@@ -109,33 +109,33 @@ function addCopyButtons(root) {
 /* ===================== HOME ===================== */
 function renderHome(v) {
   v.innerHTML = `
-  <h1 class="page">Hi 👋 Let's pass the NI-PDB písemka.</h1>
-  <div class="page-sub">Small steps. One card at a time. Everything here comes from the course's cvičení + your PDF notes.</div>
-  <div class="card"><div class="row"><b>📅 Exam date:</b> <input type="date" id="examDate" value="${S.exam}"> <span class="muted">– next week; set it and I'll count down.</span></div></div>
-  <h2>What's on the test</h2>
+  <h1 class="page">Ahoj 👋 Pojďme dát zápočtovou písemku z NI-PDB.</h1>
+  <div class="page-sub">Malé kroky. Jedna kartička po druhé. Všechno tu pochází z cvičení předmětu + tvých PDF poznámek.</div>
+  <div class="card"><div class="row"><b>📅 Datum písemky:</b> <input type="date" id="examDate" value="${S.exam}"> <span class="muted">– příští týden; nastav ho a budu odpočítávat.</span></div></div>
+  <h2>Co bude v písemce</h2>
   <div class="grid g4">${Object.entries(TOPICS).map(([k, t]) => { const p = topicProgress(k); return `
     <a href="#/t/${k}" style="text-decoration:none;color:inherit"><div class="card topic-card" style="--c:${t.color};margin:0">
       <div class="points">${t.points} b.</div><div><b>${t.icon} ${t.name}</b></div>
-      <div class="muted" style="font-size:.85rem;margin:6px 0">${p.l}/${p.L} cards · ${p.p}/${p.P} tasks</div>
+      <div class="muted" style="font-size:.85rem;margin:6px 0">${p.l}/${p.L} kartiček · ${p.p}/${p.P} příkladů</div>
       <div class="prog"><i style="width:${p.pct}%"></i></div></div></a>`; }).join('')}</div>
   <div class="card">
-    <h3>📌 The rules (from the course page)</h3>
+    <h3>📌 Pravidla (ze stránky předmětu)</h3>
     <ul>
-      <li><b>30 points max</b>, 4 task types: SQL evaluation & optimisation (max <b>9</b>), MongoDB (<b>7</b>), Cypher (<b>7</b>), XPath/XQuery (<b>7</b>).</li>
-      <li>Tasks "in the scope of what we solved in cvičení" + possibly a <b>bonus question on principles / evaluation</b>.</li>
-      <li><b>On paper, open book</b> – printed & handwritten materials OK, <b>no web, no electronics</b>. ➜ print the <a href="#/cheat">cheat sheet</a> and your PDF notes!</li>
-      <li>About <b>60 min</b> (max 90).</li>
-      <li><b>Correct constructs & principles matter; syntax errors are not a big deal.</b> 🙌</li>
+      <li><b>Maximum 30 bodů</b>, 4 typy příkladů: SQL vyhodnocování a optimalizace (max <b>9</b>), MongoDB (<b>7</b>), Cypher (<b>7</b>), XPath/XQuery (<b>7</b>).</li>
+      <li>Příklady „v rozsahu příkladů řešených na cvičení" + může být <b>doplňující otázka na princip / vyhodnocení</b>.</li>
+      <li><b>Na papír, open book</b> – tištěné a psané materiály OK, <b>bez webu a elektroniky</b>. ➜ vytiskni si <a href="#/cheat">tahák</a> a PDF poznámky!</li>
+      <li>Cca <b>60 minut</b> (max 90).</li>
+      <li><b>Důležité jsou správně použité konstrukce a principy, syntaktické chyby nejsou tak významné.</b> 🙌</li>
     </ul>
   </div>
-  <div class="card plan"><h3>🗓️ 7-day plan <span class="muted" style="font-size:.85rem;font-weight:400">— tick things off, it feels good</span></h3>
+  <div class="card plan"><h3>🗓️ Plán na 7 dní <span class="muted" style="font-size:.85rem;font-weight:400">— odškrtávej, dělá to radost</span></h3>
     <div class="grid g2">${PLAN.map((d, di) => `<div><b>${d.day}</b>${d.items.map((it, ii) => { const k = di + ':' + ii; return `<label><input type="checkbox" data-k="${k}" ${S.plan[k] ? 'checked' : ''}><span class="${S.plan[k] ? 'done' : ''}">${it}</span></label>`; }).join('')}</div>`).join('')}</div>
   </div>
-  <div class="card"><h3>🧠 How to use this without burning out</h3>
-    <ul><li>Start the 🍅 timer (bottom-right). 25 min work, 5 min break. Stop after 2–3 rounds.</li>
-    <li>Each topic has <b>Learn</b> (bite-size cards, 2–6 min each), <b>Practice</b> (real cvičení tasks with solutions), <b>Lab</b> (live sandboxes / calculators) and <b>Traps</b> (all the classic mistakes in one list).</li>
-    <li>Stuck or bored? Hit <b>🎲 Just give me ONE thing</b>.</li>
-    <li>Write answers by hand sometimes – the exam is on paper.</li></ul></div>`;
+  <div class="card"><h3>🧠 Jak to používat a nevyhořet</h3>
+    <ul><li>Spusť 🍅 časovač (vpravo dole). 25 min práce, 5 min pauza. Po 2–3 kolech skonči.</li>
+    <li>Každé téma má <b>Učení</b> (krátké kartičky, 2–6 min), <b>Příklady</b> (skutečné příklady z cvičení s řešením), <b>Laboratoř</b> (sandboxy / kalkulačky) a <b>Pasti</b> (všechny klasické chyby na jednom místě).</li>
+    <li>Zasekl/a ses nebo nudíš? Klikni na <b>🎲 Dej mi JEDNU věc</b>.</li>
+    <li>Občas piš odpovědi rukou – písemka je na papír.</li></ul></div>`;
   $('#examDate').onchange = e => { S.exam = e.target.value; save(); renderTop(); };
   $$('.plan input').forEach(cb => cb.onchange = () => { S.plan[cb.dataset.k] = cb.checked; save(); cb.nextElementSibling.className = cb.checked ? 'done' : ''; if (cb.checked) addXP(5, '✔'); });
 }
@@ -143,7 +143,7 @@ function renderHome(v) {
 /* ===================== TOPIC ===================== */
 function renderTopic(v, t, tab) {
   const T = TOPICS[t];
-  const tabs = [['learn', '📖 Learn'], ['practice', '✍️ Practice'], ['lab', t === 'sql' ? '🧮 Calculators' : t === 'mongo' ? '🍃 Sandbox' : t === 'cypher' ? '🕸️ Path explorer' : '🌲 XPath sandbox'], ['traps', '⚠️ Traps']];
+  const tabs = [['learn', '📖 Učení'], ['practice', '✍️ Příklady'], ['lab', t === 'sql' ? '🧮 Kalkulačky' : t === 'mongo' ? '🍃 Sandbox' : t === 'cypher' ? '🕸️ Průzkumník cest' : '🌲 XPath sandbox'], ['traps', '⚠️ Pasti']];
   v.style.setProperty('--c', T.color);
   v.innerHTML = `<h1 class="page">${T.icon} ${T.name} <span class="tag">max ${T.points} b.</span></h1>
    <div class="row tabs noprint" style="margin:10px 0 4px">${tabs.map(([k, l]) => `<a class="btn ${k === tab ? '' : 'ghost'} small" href="#/t/${t}/${k}" style="${k === tab ? 'background:' + T.color : ''};text-decoration:none">${l}</a>`).join('')}</div>
@@ -165,16 +165,16 @@ function renderLearn(el, t) {
     el.innerHTML = `
      <div class="stepper">${Ls.map((_, j) => `<button data-j="${j}" class="${S.done[t + ':' + j] ? 'done' : ''} ${j === i ? 'cur' : ''}" title="${esc(Ls[j].t)}">${j + 1}</button>`).join('')}</div>
      <div class="card chunk">
-       <div class="row"><h2 style="margin:0">${c.t}</h2><span class="spacer"></span><span class="time">⏱ ~${c.min} min · card ${i + 1}/${Ls.length}</span></div>
+       <div class="row"><h2 style="margin:0">${c.t}</h2><span class="spacer"></span><span class="time">⏱ ~${c.min} min · kartička ${i + 1}/${Ls.length}</span></div>
        <div>${c.html}</div>
-       ${c.check ? `<div class="check"><b>⚡ Quick check:</b> ${c.check.q}<div id="opts">${c.check.opts.map((o, j) => `<button class="opt" data-j="${j}">${esc(o)}</button>`).join('')}</div><div class="why" id="why"></div></div>` : ''}
+       ${c.check ? `<div class="check"><b>⚡ Rychlá kontrola:</b> ${c.check.q}<div id="opts">${c.check.opts.map((o, j) => `<button class="opt" data-j="${j}">${esc(o)}</button>`).join('')}</div><div class="why" id="why"></div></div>` : ''}
        <div class="row navrow" style="margin-top:18px">
-         <button class="btn ghost" id="prev" ${i === 0 ? 'disabled' : ''}>← Back</button>
+         <button class="btn ghost" id="prev" ${i === 0 ? 'disabled' : ''}>← Zpět</button>
          <span class="spacer"></span>
-         <button class="btn" id="next" style="background:${TOPICS[t].color}">${S.done[key] ? 'Next →' : '✓ Got it, next →'}</button>
+         <button class="btn" id="next" style="background:${TOPICS[t].color}">${S.done[key] ? 'Další →' : '✓ Rozumím, další →'}</button>
        </div>
      </div>
-     <p class="muted" style="font-size:.85rem">${isTouch ? 'Swipe the card ← → to move.' : 'Keyboard: ← / → to move between cards.'}</p>`;
+     <p class="muted" style="font-size:.85rem">${isTouch ? 'Mezi kartičkami se přesouvej tažením ← →.' : 'Klávesnice: ← / → pro přechod mezi kartičkami.'}</p>`;
     onSwipe($('.chunk', el), () => next(), () => { if (i > 0) { i--; draw(); } });
     addCopyButtons(el);
     $$('.stepper button', el).forEach(b => b.onclick = () => { i = +b.dataset.j; draw(); });
@@ -184,14 +184,14 @@ function renderLearn(el, t) {
       const j = +b.dataset.j, ok = j === c.check.a;
       $$('#opts .opt', el).forEach(x => x.classList.remove('wrong'));
       b.classList.add(ok ? 'right' : 'wrong');
-      $('#why').innerHTML = (ok ? '✅ ' : '❌ Not quite. ') + (ok ? c.check.why : 'Try again!');
-      if (ok) { $$('#opts .opt', el)[c.check.a].classList.add('right'); if (!S.checks[key]) { S.checks[key] = 1; addXP(5, 'correct!'); } }
+      $('#why').innerHTML = (ok ? '✅ ' : '❌ Ne tak úplně. ') + (ok ? c.check.why : 'Zkus to znovu!');
+      if (ok) { $$('#opts .opt', el)[c.check.a].classList.add('right'); if (!S.checks[key]) { S.checks[key] = 1; addXP(5, 'správně!'); } }
     });
   };
   const next = () => {
     const key = t + ':' + i;
     if (!S.done[key]) { S.done[key] = true; addXP(10, '📖'); }
-    if (Ls.every((_, j) => S.done[t + ':' + j]) && !S.done[t + ':all']) { S.done[t + ':all'] = true; save(); confetti(40); toast('🎉 All ' + TOPICS[t].short + ' cards done! Now practise.'); }
+    if (Ls.every((_, j) => S.done[t + ':' + j]) && !S.done[t + ':all']) { S.done[t + ':all'] = true; save(); confetti(40); toast('🎉 Všechny kartičky ' + TOPICS[t].short + ' hotové! Teď procvičuj.'); }
     if (i < Ls.length - 1) { i++; draw(); } else { location.hash = '#/t/' + t + '/practice'; }
     renderNav();
   };
@@ -205,9 +205,9 @@ function renderTraps(el, t) {
   LESSONS[t].forEach((c, i) => {
     box.innerHTML = c.html;
     const traps = $$('.trap, .fix', box);
-    if (traps.length) html += `<div class="card"><h3 style="margin-bottom:4px">${c.t}</h3>${traps.map(x => x.outerHTML).join('')}<a href="#/t/${t}/learn" data-i="${i}" class="goto" style="font-size:.85rem">→ open the card</a></div>`;
+    if (traps.length) html += `<div class="card"><h3 style="margin-bottom:4px">${c.t}</h3>${traps.map(x => x.outerHTML).join('')}<a href="#/t/${t}/learn" data-i="${i}" class="goto" style="font-size:.85rem">→ otevřít kartičku</a></div>`;
   });
-  el.innerHTML = `<p class="muted">Every classic mistake from the cvičení solutions ("INCORRECT" variants) and the lessons, in one place. Read this list the evening before the exam.</p>` + html;
+  el.innerHTML = `<p class="muted">Všechny klasické chyby z řešení cvičení (varianty „INCORRECT") a z lekcí na jednom místě. Přečti si to večer před písemkou.</p>` + html;
   $$('.goto', el).forEach(a => a.onclick = () => { S.pos[t] = +a.dataset.i; save(); });
 }
 
@@ -232,12 +232,12 @@ function splitStatements(src) {
 }
 function runMongo(src, db) {
   const parts = splitStatements(src);
-  if (!parts.length) return '<span class="meta">(nothing to run)</span>';
+  if (!parts.length) return '<span class="meta">(nic ke spuštění)</span>';
   return parts.map(p => {
     let h = parts.length > 1 ? `<span class="meta">&gt; ${esc(p.split('\n')[0].slice(0, 90))}${p.includes('\n') ? ' …' : ''}</span>\n` : '';
     try {
       const r = MiniMongo.run(p, db);
-      if (r.docs) h += r.docs.length ? r.docs.map(d => esc(MiniMongo.fmt(d))).join('\n') + `\n<span class="meta">(${r.docs.length} document${r.docs.length === 1 ? '' : 's'})</span>` : '<span class="meta">(no documents)</span>';
+      if (r.docs) h += r.docs.length ? r.docs.map(d => esc(MiniMongo.fmt(d))).join('\n') + `\n<span class="meta">(${r.docs.length} dokument${r.docs.length === 1 ? '' : r.docs.length < 5 ? 'y' : 'ů'})</span>` : '<span class="meta">(žádné dokumenty)</span>';
       else h += esc(MiniMongo.fmt(r.value));
     } catch (e) { h += '<span class="err">⛔ ' + esc(e.message) + '</span>'; }
     return h;
@@ -250,7 +250,7 @@ function runXPathHTML(expr) {
 function renderPractice(el, t) {
   const P = PRACTICE[t];
   const solvedN = P.filter((_, i) => S.solved[t + ':' + i]).length;
-  el.innerHTML = `<div class="row"><p class="muted" style="margin:6px 0">Write your answer first (paper or the box), <i>then</i> peek. ${t === 'mongo' ? 'You can <b>run</b> your answer against the zoo + movies data.' : t === 'xml' ? 'XPath answers can be <b>run</b> on the flights XML (XPath 1.0 engine – see Lab tab for limits). XQuery: on paper.' : t === 'cypher' ? 'No Neo4j in the browser – write on paper. The path explorer in Lab helps with *1..5 questions.' : 'Use the Calculators tab to check arithmetic.'}</p>
+  el.innerHTML = `<div class="row"><p class="muted" style="margin:6px 0">Nejdřív napiš odpověď (na papír nebo do pole), <i>pak</i> se podívej. ${t === 'mongo' ? 'Odpověď můžeš <b>spustit</b> nad daty zoo + filmů.' : t === 'xml' ? 'XPath odpovědi jde <b>spustit</b> nad XML s lety (engine XPath 1.0 – omezení viz Laboratoř). XQuery: na papír.' : t === 'cypher' ? 'Neo4j v prohlížeči neběží – piš na papír. S otázkami typu *1..5 pomůže průzkumník cest v Laboratoři.' : 'Výpočty si ověř v záložce Kalkulačky.'}</p>
    <span class="spacer"></span><b>${solvedN}/${P.length} ✅</b></div>
    ${t === 'sql' ? `<div class="card" id="gen"></div>` : ''}
    ${P.map((p, i) => {
@@ -258,19 +258,19 @@ function renderPractice(el, t) {
      return `<details class="task ${S.solved[k] ? 'solved' : ''}" id="task-${i}">
      <summary><span class="num">${S.solved[k] ? '✓' : i + 1}</span><span>${p.q}</span><span class="diff">${p.d}</span></summary>
      <div class="body">
-       <textarea data-k="${k}" placeholder="Your answer…">${esc(S.answers[k] || '')}</textarea>
+       <textarea data-k="${k}" placeholder="Tvoje odpověď…">${esc(S.answers[k] || '')}</textarea>
        <div class="row" style="margin-top:8px">
-         ${runnable ? `<button class="btn small run" data-i="${i}">▶ Run my answer</button>` : ''}
-         ${p.hint ? `<button class="btn ghost small hint" data-i="${i}">💡 Hint</button>` : ''}
-         <button class="btn ghost small show" data-i="${i}">👀 Show solution</button>
+         ${runnable ? `<button class="btn small run" data-i="${i}">▶ Spustit moji odpověď</button>` : ''}
+         ${p.hint ? `<button class="btn ghost small hint" data-i="${i}">💡 Nápověda</button>` : ''}
+         <button class="btn ghost small show" data-i="${i}">👀 Ukázat řešení</button>
        </div>
        <div class="out" id="out-${i}" style="display:none"></div>
        <div class="tip" id="hint-${i}" style="display:none">${p.hint || ''}</div>
-       <div class="sol" id="sol-${i}"><h4 style="margin:12px 0 4px">Solution</h4>${p.sol}
-         <div class="row" style="margin-top:10px"><span>How did it go?</span>
-          <button class="btn good small got" data-i="${i}">✅ Got it</button>
-          <button class="btn bad small nope" data-i="${i}">🔁 Not yet</button>
-          ${runnable ? `<button class="btn ghost small runsol" data-i="${i}">▶ Run the solution</button>` : ''}</div>
+       <div class="sol" id="sol-${i}"><h4 style="margin:12px 0 4px">Řešení</h4>${p.sol}
+         <div class="row" style="margin-top:10px"><span>Jak to šlo?</span>
+          <button class="btn good small got" data-i="${i}">✅ Zvládl/a jsem</button>
+          <button class="btn bad small nope" data-i="${i}">🔁 Ještě ne</button>
+          ${runnable ? `<button class="btn ghost small runsol" data-i="${i}">▶ Spustit řešení</button>` : ''}</div>
        </div>
      </div></details>`; }).join('')}`;
   $$('textarea', el).forEach(ta => ta.oninput = () => { S.answers[ta.dataset.k] = ta.value; save(); });
@@ -283,7 +283,7 @@ function renderPractice(el, t) {
   $$('.hint', el).forEach(b => b.onclick = () => { const h = $('#hint-' + b.dataset.i); h.style.display = h.style.display === 'none' ? 'block' : 'none'; });
   $$('.show', el).forEach(b => b.onclick = () => $('#sol-' + b.dataset.i).classList.toggle('show'));
   $$('.got', el).forEach(b => b.onclick = () => { const i = +b.dataset.i, k = t + ':' + i; if (!S.solved[k]) { S.solved[k] = true; addXP(15, '✍️'); } const d = $('#task-' + i); d.classList.add('solved'); d.querySelector('.num').textContent = '✓'; d.open = false; const n = $('#task-' + (i + 1)); if (n) { n.open = true; n.scrollIntoView({ behavior: 'smooth', block: 'center' }); } renderNav(); if (PRACTICE[t].every((_, j) => S.solved[t + ':' + j])) confetti(40); });
-  $$('.nope', el).forEach(b => b.onclick = () => { toast('🔁 Totally fine. Re-read the solution, try again tomorrow.'); });
+  $$('.nope', el).forEach(b => b.onclick = () => { toast('🔁 V pohodě. Projdi si řešení a zkus to zítra znovu.'); });
   if (t === 'sql') renderGenerator($('#gen'));
 }
 function splitAlternatives(src) {
@@ -307,26 +307,26 @@ function genProblem() {
   const nl = outer + Math.ceil(outer / Math.max(M - 2, 1)) * inner;
   const runs0 = Math.ceil(pR / M); let passes = 1, r = runs0; const seq = [runs0]; while (r > 1) { r = Math.ceil(r / (M - 1)); seq.push(r); passes++; }
   const qs = [
-    { q: 'b<sub>R</sub> (rows per page)', a: bR, s: `⌊${B}/${row}⌋ = ${bR}` },
+    { q: 'b<sub>R</sub> (řádků na stránku)', a: bR, s: `⌊${B}/${row}⌋ = ${bR}` },
     { q: 'p<sub>R</sub>', a: pR, s: `⌈${n}/${bR}⌉ = ${pR}` },
-    { q: 'I(A,R) – index depth (A unique)', a: I, s: `⌈log ${n} / log ${fI}⌉ = ⌈${(Math.log10(n)).toFixed(2)}/${Math.log10(fI).toFixed(2)}⌉ = ${I}` },
-    { q: '<code>WHERE A = x</code> using the unique index (heap table)', a: I + 1, s: `I + 1 = ${I + 1}` },
-    { q: `<code>WHERE A &lt; ${k + 1}</code> (A = 1..${n}, uniform) via <b>unclustered</b> index`, a: I + Math.ceil(k / bI) + k, s: `I + ⌈k/b<sub>I</sub>⌉ + k = ${I} + ${Math.ceil(k / bI)} + ${k} = ${I + Math.ceil(k / bI) + k} (vs full scan ${pR} → ${I + Math.ceil(k / bI) + k < pR ? 'index wins' : 'scan wins'})` },
-    { q: `same range via <b>clustered</b> index`, a: I + Math.ceil(k / bI) + Math.ceil(k / bR), s: `I + ⌈k/b<sub>I</sub>⌉ + ⌈k/b<sub>R</sub>⌉ = ${I} + ${Math.ceil(k / bI)} + ${Math.ceil(k / bR)} = ${I + Math.ceil(k / bI) + Math.ceil(k / bR)}` },
+    { q: 'I(A,R) – hloubka indexu (A unikátní)', a: I, s: `⌈log ${n} / log ${fI}⌉ = ⌈${(Math.log10(n)).toFixed(2)}/${Math.log10(fI).toFixed(2)}⌉ = ${I}` },
+    { q: '<code>WHERE A = x</code> přes unikátní index (heap tabulka)', a: I + 1, s: `I + 1 = ${I + 1}` },
+    { q: `<code>WHERE A &lt; ${k + 1}</code> (A = 1..${n}, rovnoměrně) přes <b>neclusterovaný</b> index`, a: I + Math.ceil(k / bI) + k, s: `I + ⌈k/b<sub>I</sub>⌉ + k = ${I} + ${Math.ceil(k / bI)} + ${k} = ${I + Math.ceil(k / bI) + k} (vs full scan ${pR} → ${I + Math.ceil(k / bI) + k < pR ? 'vyhrává index' : 'vyhrává scan'})` },
+    { q: `stejný rozsah přes <b>cluster</b> index`, a: I + Math.ceil(k / bI) + Math.ceil(k / bR), s: `I + ⌈k/b<sub>I</sub>⌉ + ⌈k/b<sub>R</sub>⌉ = ${I} + ${Math.ceil(k / bI)} + ${Math.ceil(k / bR)} = ${I + Math.ceil(k / bI) + Math.ceil(k / bR)}` },
     { q: 'p<sub>S</sub>', a: pS, s: `b<sub>S</sub> = ⌊${B}/${rowS}⌋ = ${bS}; p<sub>S</sub> = ⌈${nS}/${bS}⌉ = ${pS}` },
-    { q: `Nested-loops join R ⋈ S with M = ${M} (choose the outer relation well)`, a: nl, s: `outer = smaller (${outer} pages): ${outer} + ⌈${outer}/${M - 2}⌉·${inner} = ${nl}` },
-    { q: `External sort of R with M = ${M}: total I/O (2·passes·p)`, a: 2 * passes * pR, s: `runs: ${seq.join(' → ')} ⇒ ${passes} passes; 2·${passes}·${pR} = ${2 * passes * pR}` }
+    { q: `Nested loops join R ⋈ S s M = ${M} (vhodně zvol vnější relaci)`, a: nl, s: `vnější = menší (${outer} stránek): ${outer} + ⌈${outer}/${M - 2}⌉·${inner} = ${nl}` },
+    { q: `Externí řazení R s M = ${M}: celkem I/O (2·průchody·p)`, a: 2 * passes * pR, s: `běhy: ${seq.join(' → ')} ⇒ ${passes} průchody; 2·${passes}·${pR} = ${2 * passes * pR}` }
   ];
-  const text = `BLOCKSIZE = ${B} B. Relation <b>R</b>: n<sub>R</sub> = ${n}, ROWAVG = ${row} B, unique attribute A with B+tree index: f<sub>I</sub> = ${fI}, b<sub>I</sub> = ${bI}. Relation <b>S</b>: n<sub>S</sub> = ${nS}, ROWAVG = ${rowS} B. Memory M = ${M} pages.`;
+  const text = `BLOCKSIZE = ${B} B. Relace <b>R</b>: n<sub>R</sub> = ${n}, ROWAVG = ${row} B, unikátní atribut A s B+tree indexem: f<sub>I</sub> = ${fI}, b<sub>I</sub> = ${bI}. Relace <b>S</b>: n<sub>S</sub> = ${nS}, ROWAVG = ${rowS} B. Paměť M = ${M} stránek.`;
   return { text, qs };
 }
 function renderGenerator(el, opts) {
   opts = opts || {};
   const P = genProblem();
-  el.innerHTML = `<h3 style="margin-top:0">🎲 Random cost problem ${opts.mock ? '' : '<span class="muted" style="font-size:.85rem;font-weight:400">(new numbers every time – unlimited practice)</span>'}</h3>
-   <p>${P.text}</p><p class="muted" style="font-size:.85rem">Answers within ±10 % count (rounding conventions differ — the teacher cares about the method). Use rows/page = ⌊BLOCKSIZE/ROWAVG⌋ here.</p>
+  el.innerHTML = `<h3 style="margin-top:0">🎲 Náhodný příklad na cenu ${opts.mock ? '' : '<span class="muted" style="font-size:.85rem;font-weight:400">(pokaždé nová čísla – neomezené procvičování)</span>'}</h3>
+   <p>${P.text}</p><p class="muted" style="font-size:.85rem">Uznává se odchylka ±10 % (zaokrouhlování se liší — vyučujícímu jde o postup). Tady počítej řádků/stránku = ⌊BLOCKSIZE/ROWAVG⌋.</p>
    <table>${P.qs.map((q, i) => `<tr><td>${i + 1}. ${q.q}</td><td style="width:140px"><input type="number" data-i="${i}"></td><td style="width:44%" class="res" id="gr-${i}"></td></tr>`).join('')}</table>
-   <div class="row"><button class="btn" id="gcheck">Check</button><button class="btn ghost" id="gnew">New problem</button><span id="gscore" class="big"></span></div>`;
+   <div class="row"><button class="btn" id="gcheck">Zkontrolovat</button><button class="btn ghost" id="gnew">Nový příklad</button><span id="gscore" class="big"></span></div>`;
   $('#gnew', el).onclick = () => renderGenerator(el, opts);
   $('#gcheck', el).onclick = () => {
     let ok = 0;
@@ -340,22 +340,22 @@ function renderGenerator(el, opts) {
 function renderSqlLab(el) {
   el.innerHTML = `
   <div class="grid g2">
-   <div class="card"><h3>📊 Statistics</h3>
+   <div class="card"><h3>📊 Statistiky</h3>
     <div class="row">BLOCKSIZE <input type="number" id="s_bs" value="4096"> ROWAVG <input type="number" id="s_ra" value="60"></div>
     <div class="row" style="margin-top:6px">n<sub>R</sub> <input type="number" id="s_n" value="30000"> f<sub>I</sub> <input type="number" id="s_f" value="100"></div>
-    <div class="row" style="margin-top:6px">non-null distinct keys in index <input type="number" id="s_v" value="30000"></div>
+    <div class="row" style="margin-top:6px">počet různých ne-NULL klíčů v indexu <input type="number" id="s_v" value="30000"></div>
     <div class="out" id="s_out"></div></div>
-   <div class="card"><h3>🔎 Selection / range</h3>
+   <div class="card"><h3>🔎 Selekce / rozsah</h3>
     <div class="row">p<sub>R</sub> <input type="number" id="r_p" value="500"> b<sub>R</sub> <input type="number" id="r_b" value="60"></div>
     <div class="row" style="margin-top:6px">I <input type="number" id="r_i" value="3"> b<sub>I</sub> <input type="number" id="r_bi" value="150"></div>
-    <div class="row" style="margin-top:6px">matching rows k <input type="number" id="r_k" value="150"></div>
+    <div class="row" style="margin-top:6px">vyhovujících řádků k <input type="number" id="r_k" value="150"></div>
     <div class="out" id="r_out"></div></div>
-   <div class="card"><h3>🔁 Nested-loops join</h3>
+   <div class="card"><h3>🔁 Nested loops join</h3>
     <div class="row">p<sub>R</sub> <input type="number" id="j_r" value="3"> p<sub>S</sub> <input type="number" id="j_s" value="500"> M <input type="number" id="j_m" value="4"></div>
     <div class="out" id="j_out"></div></div>
-   <div class="card"><h3>🗂️ External sort / merge join</h3>
+   <div class="card"><h3>🗂️ Externí řazení / merge join</h3>
     <div class="row">p <input type="number" id="o_p" value="250"> M <input type="number" id="o_m" value="5"></div>
-    <div class="row" style="margin-top:6px">(for merge join) other input p<sub>2</sub> <input type="number" id="o_p2" value="10"></div>
+    <div class="row" style="margin-top:6px">(pro merge join) druhý vstup p<sub>2</sub> <input type="number" id="o_p2" value="10"></div>
     <div class="out" id="o_out"></div></div>
   </div>`;
   const g = id => +$('#' + id).value;
@@ -364,16 +364,16 @@ function renderSqlLab(el) {
     const b = Math.floor(bs / ra), p = Math.ceil(n / b), Iraw = Math.log10(vv) / Math.log10(f);
     $('#s_out').innerHTML = `b<sub>R</sub> = ⌊${bs}/${ra}⌋ = ${b}\np<sub>R</sub> = ⌈${n}/${b}⌉ = ${p}\nI = log ${vv} / log ${f} = ${Math.log10(vv).toFixed(2)}/${Math.log10(f).toFixed(2)} = ${Iraw.toFixed(2)} → ${Math.ceil(Iraw)}`;
     const P = g('r_p'), bR = g('r_b'), I = g('r_i'), bI = g('r_bi'), k = g('r_k');
-    const rows = [['full scan', P], ['unique index (k=1), heap', I + 1], ['IOT lookup', I], ['unclustered index: I + ⌈k/bI⌉ + k', I + Math.ceil(k / bI) + k], ['clustered index: I + ⌈k/bI⌉ + ⌈k/bR⌉', I + Math.ceil(k / bI) + Math.ceil(k / bR)], ['index-only scan: I + ⌈k/bI⌉', I + Math.ceil(k / bI)]];
+    const rows = [['full scan', P], ['unikátní index (k=1), heap', I + 1], ['přístup do IOT', I], ['neclusterovaný index: I + ⌈k/bI⌉ + k', I + Math.ceil(k / bI) + k], ['cluster index: I + ⌈k/bI⌉ + ⌈k/bR⌉', I + Math.ceil(k / bI) + Math.ceil(k / bR)], ['jen index: I + ⌈k/bI⌉', I + Math.ceil(k / bI)]];
     const best = Math.min(P, rows[3][1], rows[4][1]);
-    $('#r_out').innerHTML = rows.map(([l, c]) => `${c === best ? '⭐' : '  '} ${l.padEnd(40)} ${c}`).join('\n') + '\n<span class="meta">⭐ = cheapest way to fetch full rows for k matches</span>';
+    $('#r_out').innerHTML = rows.map(([l, c]) => `${c === best ? '⭐' : '  '} ${l.padEnd(40)} ${c}`).join('\n') + '\n<span class="meta">⭐ = nejlevnější způsob, jak získat celé řádky pro k shod</span>';
     const r = g('j_r'), s = g('j_s'), M = g('j_m'), o = Math.min(r, s), in_ = Math.max(r, s);
     const chunks = Math.ceil(o / Math.max(M - 2, 1));
-    $('#j_out').innerHTML = M < 3 ? '<span class="err">M must be ≥ 3</span>' : `outer = smaller relation (${o} pages), inner = ${in_} pages\nmemory: 1 output + 1 inner + ${M - 2} outer pages\nouter read in ⌈${o}/${M - 2}⌉ = ${chunks} chunk(s)\ncost = ${o} + ${chunks}·${in_} = <b>${o + chunks * in_}</b>${M >= o + 2 ? '\n(M ≥ p_R + 2 → each relation read once)' : ''}\n<span class="meta">wrong order would cost ${in_ + Math.ceil(in_ / Math.max(M - 2, 1)) * o}</span>`;
+    $('#j_out').innerHTML = M < 3 ? '<span class="err">M musí být ≥ 3</span>' : `vnější = menší relace (${o} stránek), vnitřní = ${in_} stránek\npaměť: 1 výstup + 1 vnitřní + ${M - 2} vnější stránky\nvnější čtena v ⌈${o}/${M - 2}⌉ = ${chunks} dávkách\ncena = ${o} + ${chunks}·${in_} = <b>${o + chunks * in_}</b>${M >= o + 2 ? '\n(M ≥ p_R + 2 → každá relace se čte jednou)' : ''}\n<span class="meta">opačné pořadí by stálo ${in_ + Math.ceil(in_ / Math.max(M - 2, 1)) * o}</span>`;
     const p1 = g('o_p'), Mo = g('o_m'), p2 = g('o_p2');
     const sortInfo = p => { const seq = [Math.ceil(p / Mo)]; while (seq[seq.length - 1] > 1) seq.push(Math.ceil(seq[seq.length - 1] / (Mo - 1))); const passes = seq.length; return { seq, passes, cost: 2 * passes * p }; };
     const a = sortInfo(p1), b2 = sortInfo(p2);
-    $('#o_out').innerHTML = Mo < 3 ? '<span class="err">M must be ≥ 3</span>' : `pass 0: ⌈${p1}/${Mo}⌉ = ${a.seq[0]} runs; merge fan-in M−1 = ${Mo - 1}\nruns: ${a.seq.join(' → ')}\npasses = ${a.passes}\nsort cost = 2·${a.passes}·${p1} = <b>${a.cost}</b>\n\nmerge join = sort(${p1}) + sort(${p2}) + ${p1} + ${p2}\n          = ${a.cost} + ${b2.cost} + ${p1 + p2} = <b>${a.cost + b2.cost + p1 + p2}</b>`;
+    $('#o_out').innerHTML = Mo < 3 ? '<span class="err">M musí být ≥ 3</span>' : `průchod 0: ⌈${p1}/${Mo}⌉ = ${a.seq[0]} běhů; slučuje se po M−1 = ${Mo - 1}\nběhy: ${a.seq.join(' → ')}\nprůchodů = ${a.passes}\ncena řazení = 2·${a.passes}·${p1} = <b>${a.cost}</b>\n\nmerge join = sort(${p1}) + sort(${p2}) + ${p1} + ${p2}\n          = ${a.cost} + ${b2.cost} + ${p1 + p2} = <b>${a.cost + b2.cost + p1 + p2}</b>`;
   };
   $$('input', el).forEach(i => i.oninput = calc); calc();
 }
@@ -385,20 +385,20 @@ function renderMongoLab(el) {
   const examples = ['db.animal.find()', 'db.animal.find({}, {_id: 0, name: 1, food: 1})', 'db.animal.find({food: {$all: ["leaves", "eggs"]}})', 'db.animal.find({"feedings.employee_id": 1, "feedings.food": "larvae"}, {name: 1})', 'db.animal.find({feedings: {$elemMatch: {employee_id: 1, food: "larvae"}}}, {name: 1})', 'db.employee.find({name: {last: "Johnson", first: "Alice"}})', 'db.actors.find({movies: {$size: 0}})', 'db.movies.find({actors: {$regex: /ova$/}}, {"actors.$": 1})', 'db.movies.find({"awards.type": "Czech Lion", "awards.year": 2005}, {awards: 1})', 'db.animal.aggregate([{$group: {_id: "$origin", n: {$sum: 1}}}, {$sort: {n: -1}}])', 'db.animal.updateOne({name: "Oskar"}, {$pop: {food: 1}})'];
   el.innerHTML = `
   <div class="card sandbox">
-    <div class="row"><h3 style="margin:0">🍃 Mongo sandbox</h3><span class="spacer"></span><button class="btn ghost small" id="mreset">↺ Reset data</button><button class="btn ghost small" id="mdata">📦 Show data</button></div>
-    <p class="muted" style="font-size:.88rem">Collections: <code>animal</code>, <code>enclosure</code>, <code>employee</code> (zoo from cvičení) and <code>actors</code>, <code>movies</code> (small sample modelled on the lecture examples). Supports find/projection/sort/skip/limit, all course query & update operators, and aggregate with $match $project $group $unwind $lookup $sort $limit… Ctrl/⌘+Enter runs.</p>
+    <div class="row"><h3 style="margin:0">🍃 Mongo sandbox</h3><span class="spacer"></span><button class="btn ghost small" id="mreset">↺ Obnovit data</button><button class="btn ghost small" id="mdata">📦 Zobrazit data</button></div>
+    <p class="muted" style="font-size:.88rem">Kolekce: <code>animal</code>, <code>enclosure</code>, <code>employee</code> (zoo z cvičení) a <code>actors</code>, <code>movies</code> (malý vzorek podle příkladů z přednášek). Podporuje find/projekci/sort/skip/limit, všechny query a update operátory z předmětu a aggregate se $match $project $group $unwind $lookup $sort $limit… Ctrl/⌘+Enter spustí.</p>
     <textarea id="mcode" class="code" spellcheck="false">${esc(S.mongoCode || 'db.animal.find({ food: "leaves" }, { _id: 0, name: 1, food: 1 })')}</textarea>
-    <div class="row" style="margin-top:8px"><button class="btn" id="mrun">▶ Run</button><span class="muted" style="font-size:.85rem">Try these:</span></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="mrun">▶ Spustit</button><span class="muted" style="font-size:.85rem">Zkus třeba:</span></div>
     <div class="chips">${examples.map(e => `<button class="chip">${esc(e)}</button>`).join('')}</div>
-    <div class="out" id="mout"><span class="meta">Output appears here.</span></div>
+    <div class="out" id="mout"><span class="meta">Tady se objeví výstup.</span></div>
   </div>
   <div class="card" id="mdatabox" style="display:none"></div>`;
   const run = () => { S.mongoCode = $('#mcode').value; save(); $('#mout').innerHTML = runMongo($('#mcode').value, sandboxDB); };
   $('#mrun').onclick = run;
   $('#mcode').onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') run(); };
   $$('.chip', el).forEach(c => c.onclick = () => { $('#mcode').value = c.textContent; run(); });
-  $('#mreset').onclick = () => { sandboxDB = loadAll(new MiniMongo.DB()); toast('Data reset'); };
-  $('#mdata').onclick = () => { const b = $('#mdatabox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; b.innerHTML = '<h3>Current data</h3>' + ['animal', 'enclosure', 'employee', 'actors', 'movies'].map(c => `<details><summary><b>${c}</b> (${sandboxDB.getCollection(c).docs.length})</summary><div class="out">${esc(sandboxDB.getCollection(c).docs.map(d => MiniMongo.fmt(d)).join('\n'))}</div></details>`).join(''); };
+  $('#mreset').onclick = () => { sandboxDB = loadAll(new MiniMongo.DB()); toast('Data obnovena'); };
+  $('#mdata').onclick = () => { const b = $('#mdatabox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; b.innerHTML = '<h3>Aktuální data</h3>' + ['animal', 'enclosure', 'employee', 'actors', 'movies'].map(c => `<details><summary><b>${c}</b> (${sandboxDB.getCollection(c).docs.length})</summary><div class="out">${esc(sandboxDB.getCollection(c).docs.map(d => MiniMongo.fmt(d)).join('\n'))}</div></details>`).join(''); };
 }
 
 /* ===================== CYPHER LAB ===================== */
@@ -421,21 +421,21 @@ function trails(from, to, min, max, directed) {
 }
 function renderCypherLab(el) {
   const N = AIRPORT_GRAPH.nodes;
-  const opts = (sel, any) => (any ? '<option value="">(any)</option>' : '') + Object.keys(N).map(k => `<option ${k === sel ? 'selected' : ''}>${k}</option>`).join('');
+  const opts = (sel, any) => (any ? '<option value="">(libovolné)</option>' : '') + Object.keys(N).map(k => `<option ${k === sel ? 'selected' : ''}>${k}</option>`).join('');
   el.innerHTML = `
-  <div class="card"><h3 style="margin-top:0">🕸️ Path explorer – the airport graph from cvičení</h3>
-   <p class="muted" style="font-size:.9rem">See exactly what a variable-length MATCH returns. Cypher semantics: a relationship can't repeat inside one path, but nodes can.</p>
+  <div class="card"><h3 style="margin-top:0">🕸️ Průzkumník cest – graf letišť z cvičení</h3>
+   <p class="muted" style="font-size:.9rem">Uvidíš přesně, co vrátí MATCH s proměnnou délkou. Sémantika Cypheru: hrana se v jedné cestě nesmí opakovat, uzly ano.</p>
    <svg class="graph" viewBox="0 0 720 340" width="100%" id="gsvg"></svg>
-   <div class="row">from <select id="cf">${opts('sf')}</select> to <select id="ct">${opts('ny', true)}</select>
-     hops <input type="number" id="cmin" value="1" min="0" style="width:60px"> .. <input type="number" id="cmax" value="5" min="1" max="7" style="width:60px">
-     <label><input type="checkbox" id="cdir" checked> directed (-&gt;)</label>
-     sort <select id="csort"><option value="price">by price</option><option value="len">by length</option><option value="none">none</option></select>
+   <div class="row">z <select id="cf">${opts('sf')}</select> do <select id="ct">${opts('ny', true)}</select>
+     hran <input type="number" id="cmin" value="1" min="0" style="width:60px"> .. <input type="number" id="cmax" value="5" min="1" max="7" style="width:60px">
+     <label><input type="checkbox" id="cdir" checked> orientovaně (-&gt;)</label>
+     řazení <select id="csort"><option value="price">podle ceny</option><option value="len">podle délky</option><option value="none">žádné</option></select>
      limit <input type="number" id="clim" value="0" style="width:60px"></div>
-   <div class="chips"><button class="chip" data-p="sf,,1,1">Dotaz 2: direct from sf</button><button class="chip" data-p="sf,,1,5">Dotaz 3: from sf, ≤4 transfers</button><button class="chip" data-p="sf,ny,1,5">Dotaz 4: sf→ny ≤4 transfers</button><button class="chip" data-p="sf,ny,1,5,3">Dotaz 5: 3 cheapest</button><button class="chip" data-p="da,,1,5,0,1">reachable from da</button></div>
+   <div class="chips"><button class="chip" data-p="sf,,1,1">Dotaz 2: přímé lety ze sf</button><button class="chip" data-p="sf,,1,5">Dotaz 3: ze sf, ≤4 přestupy</button><button class="chip" data-p="sf,ny,1,5">Dotaz 4: sf→ny ≤4 přestupy</button><button class="chip" data-p="sf,ny,1,5,3">Dotaz 5: 3 nejlevnější</button><button class="chip" data-p="da,,1,5,0,1">dosažitelné z da</button></div>
    <pre class="code" id="cq"></pre>
    <div class="out" id="cout"></div>
   </div>
-  <div class="card"><h3>🧩 Predict first!</h3><p>Before clicking: how many paths does <code>(sf)-[:DIRECT*1..2]-&gt;(ny)</code> return? And <code>*1..3</code>? <button class="btn ghost small" id="cpred">Reveal</button> <span id="cpredout"></span></p></div>`;
+  <div class="card"><h3>🧩 Nejdřív odhadni!</h3><p>Než klikneš: kolik cest vrátí <code>(sf)-[:DIRECT*1..2]-&gt;(ny)</code>? A <code>*1..3</code>? <button class="btn ghost small" id="cpred">Odhalit</button> <span id="cpredout"></span></p></div>`;
   const drawGraph = (hot) => {
     const hotE = new Set((hot || []).map(e => [e.a, e.b].sort().join('-')));
     const hotN = new Set(); (hot || []).forEach(e => { hotN.add(e.a); hotN.add(e.b); });
@@ -454,16 +454,16 @@ function renderCypherLab(el) {
     if (distinctMode) {
       $('#cq').innerHTML = hl(`MATCH (s {code: '${f}'})-[:DIRECT ${range}]${arrow}(c)\nWHERE s <> c\nRETURN DISTINCT c.code;`, 'cypher');
       const set = [...new Set(r.flatMap(p => [p.nodes[p.nodes.length - 1]]))].filter(x => x !== f);
-      $('#cout').innerHTML = `${total} paths, but only ${set.length} distinct end nodes:\n${set.join(', ')}`; drawGraph([]); return;
+      $('#cout').innerHTML = `${total} cest, ale jen ${set.length} různých koncových uzlů:\n${set.join(', ')}`; drawGraph([]); return;
     }
     $('#cq').innerHTML = hl(`MATCH path = (s {code: '${f}'})-[:DIRECT ${range}]${arrow}(d${t ? ` {code: '${t}'}` : ''})\nRETURN [x IN nodes(path) | x.code] AS total_path,\n       reduce(acc = 0, x IN relationships(path) | acc + x.price) AS total_price${srt === 'price' ? '\nORDER BY total_price' : ''}${lim ? '\nLIMIT ' + lim : ''};`, 'cypher');
-    $('#cout').innerHTML = `<span class="meta">${total} row(s)${lim ? ', showing ' + r.length : ''} — click a row to highlight</span>\n` + r.slice(0, 300).map((p, i) => `<span class="prow" data-i="${i}" style="cursor:pointer">[${p.nodes.map(n => '"' + n + '"').join(', ')}]  ${p.price}</span>`).join('\n') + (r.length > 300 ? '\n…' : '');
+    $('#cout').innerHTML = `<span class="meta">${total} řádků${lim ? ', zobrazeno ' + r.length : ''} — kliknutím na řádek ho zvýrazníš</span>\n` + r.slice(0, 300).map((p, i) => `<span class="prow" data-i="${i}" style="cursor:pointer">[${p.nodes.map(n => '"' + n + '"').join(', ')}]  ${p.price}</span>`).join('\n') + (r.length > 300 ? '\n…' : '');
     $$('.prow').forEach(s => s.onclick = () => drawGraph(r[+s.dataset.i].edges));
     drawGraph(r[0] ? r[0].edges : []);
   };
   $$('select,input', el).forEach(x => x.onchange = () => { distinctMode = false; run(); });
   $$('.chip', el).forEach(c => c.onclick = () => { const [f, t, mn, mx, lim, dist] = c.dataset.p.split(','); $('#cf').value = f; $('#ct').value = t; $('#cmin').value = mn; $('#cmax').value = mx; $('#clim').value = lim || 0; $('#csort').value = lim && +lim ? 'price' : 'none'; $('#cdir').checked = true; distinctMode = !!dist; run(); });
-  $('#cpred').onclick = () => { $('#cpredout').innerHTML = `*1..2 → <b>${trails('sf', 'ny', 1, 2, true).length}</b>, *1..3 → <b>${trails('sf', 'ny', 1, 3, true).length}</b>, *1..5 → <b>${trails('sf', 'ny', 1, 5, true).length}</b> (nodes may repeat: e.g. sf→la→sf→ch→ny)`; };
+  $('#cpred').onclick = () => { $('#cpredout').innerHTML = `*1..2 → <b>${trails('sf', 'ny', 1, 2, true).length}</b>, *1..3 → <b>${trails('sf', 'ny', 1, 3, true).length}</b>, *1..5 → <b>${trails('sf', 'ny', 1, 5, true).length}</b> (uzly se můžou opakovat: např. sf→la→sf→ch→ny)`; };
   run();
 }
 
@@ -487,23 +487,23 @@ const nodeStr = n => n.nodeType === 2 ? n.value : n.textContent;
 function serial(n) {
   if (n.nodeType === 2) return `@${n.name}="${n.value}"`;
   if (n.nodeType === 3) return `text: "${n.nodeValue}"`;
-  if (n.nodeType === 9) return '(document node)';
+  if (n.nodeType === 9) return '(uzel dokumentu)';
   return new XMLSerializer().serializeToString(n);
 }
 function evalXPath(expr) {
   let e = expr.replace(/\(:[\s\S]*?:\)/g, '').trim();
-  if (!e) return '<span class="meta">(empty)</span>';
+  if (!e) return '<span class="meta">(prázdné)</span>';
   let wrap = null;
   const outer = /^(data|distinct-values|string-join)\(/.exec(e);
   if (outer && matchParen(e, outer[1].length) === e.length - 1) {
     wrap = outer[1]; e = e.slice(outer[1].length + 1, -1);
-    if (wrap === 'string-join') { const m2 = /,\s*(["'])(.*?)\1\s*$/.exec(e); if (!m2) throw new Error('string-join needs a separator string, e.g. string-join(//x, ", ")'); wrap = { sep: m2[2] }; e = e.slice(0, m2.index); }
+    if (wrap === 'string-join') { const m2 = /,\s*(["'])(.*?)\1\s*$/.exec(e); if (!m2) throw new Error('string-join potřebuje oddělovač, např. string-join(//x, ", ")'); wrap = { sep: m2[2] }; e = e.slice(0, m2.index); }
     const inner = /^(data)\(/.exec(e.trim()); if (inner && matchParen(e.trim(), 4) === e.trim().length - 1) e = e.trim().slice(5, -1);
   }
-  if (/\b(eq|ne|lt|le|gt|ge)\b\s/.test(e) || /=\s*\(\s*["']/.test(e) || /\b(for|let|some|every|if)\s/.test(e)) throw new Error('This uses XPath 2.0 / XQuery syntax (value comparisons, sequences like ("F","C"), FLWOR…). The browser only runs XPath 1.0 – check it against the solution on paper.');
+  if (/\b(eq|ne|lt|le|gt|ge)\b\s/.test(e) || /=\s*\(\s*["']/.test(e) || /\b(for|let|some|every|if)\s/.test(e)) throw new Error('Tohle používá syntaxi XPath 2.0 / XQuery (value comparisons, sekvence jako ("F","C"), FLWOR…). Prohlížeč umí jen XPath 1.0 – porovnej s řešením na papíře.');
   const doc = xdoc(); let r;
   try { r = doc.evaluate(rewriteXPath(e), doc, null, XPathResult.ANY_TYPE, null); }
-  catch (er) { throw new Error('XPath error: ' + er.message.replace(/^.*?: /, '') + (/distinct-values|string-join|avg/.test(e) ? ' (XPath 2.0 functions only work as the OUTERMOST call here)' : '')); }
+  catch (er) { throw new Error('Chyba XPath: ' + er.message.replace(/^.*?: /, '') + (/distinct-values|string-join|avg/.test(e) ? ' (funkce XPath 2.0 tu fungují jen jako VNĚJŠÍ volání)' : '')); }
   if (r.resultType === XPathResult.NUMBER_TYPE) return String(r.numberValue);
   if (r.resultType === XPathResult.STRING_TYPE) return '"' + esc(r.stringValue) + '"';
   if (r.resultType === XPathResult.BOOLEAN_TYPE) return String(r.booleanValue);
@@ -512,20 +512,20 @@ function evalXPath(expr) {
     let vals = nodes.map(nodeStr);
     if (wrap === 'distinct-values') vals = [...new Set(vals)];
     if (wrap.sep !== undefined) return '"' + esc(vals.join(wrap.sep)) + '"';
-    return `<span class="meta">${vals.length} value(s)</span>\n` + vals.map(v => '"' + esc(v) + '"').join('\n');
+    return `<span class="meta">${vals.length} hodnot</span>\n` + vals.map(v => '"' + esc(v) + '"').join('\n');
   }
-  return `<span class="meta">${nodes.length} node(s)</span>\n` + (nodes.length ? nodes.map((x, i) => `<span class="meta">${i + 1}.</span> ` + esc(serial(x))).join('\n') : '');
+  return `<span class="meta">${nodes.length} uzlů</span>\n` + (nodes.length ? nodes.map((x, i) => `<span class="meta">${i + 1}.</span> ` + esc(serial(x))).join('\n') : '');
 }
 function renderXmlLab(el) {
   const ex = ['//airline', '//airport/text()', 'data(//airport/@code)', '//ticket[last()]/text()', '(//ticket)[last()]/text()', 'distinct-values(//ticket/@class)', '//flight[.//ticket][.//@class != "F" and .//@class != "C"]/@date', '//flight[.//ticket][not(.//@class = "F" or .//@class = "C")]/@date', '//flight[//@class = "F"]/@date', 'count(//flight[@date >= "2017-10-18" and not(aircraft)]/line)', '//line[duration > avg(//line/duration)]/@number', 'count(//flight[@date = "2017-10-18"][line = //line[arrival/airport/@country = "DEU"]/@number])', '//ticket[@seat="72C"]/following-sibling::ticket/text()', '//ticket[@class="F"]/ancestor::flight/@date'];
   el.innerHTML = `
-  <div class="card sandbox"><h3 style="margin-top:0">🌲 XPath sandbox on the flights XML</h3>
-   <p class="muted" style="font-size:.88rem">Runs real XPath in your browser (XPath <b>1.0</b> engine). Extras I added: <code>data()</code>, <code>distinct-values()</code>, <code>string-join(…, ", ")</code> as the outermost call, and <code>avg()</code> anywhere. XPath 2.0 bits (<code>eq</code>, <code>("F","C")</code>, FLWOR) don't run – do those on paper. Ctrl/⌘+Enter runs.</p>
+  <div class="card sandbox"><h3 style="margin-top:0">🌲 XPath sandbox nad XML s lety</h3>
+   <p class="muted" style="font-size:.88rem">Spouští skutečný XPath v prohlížeči (engine XPath <b>1.0</b>). Navíc jsem přidal: <code>data()</code>, <code>distinct-values()</code>, <code>string-join(…, ", ")</code> jako vnější volání a <code>avg()</code> kdekoli. Věci z XPath 2.0 (<code>eq</code>, <code>("F","C")</code>, FLWOR) nepoběží – ty dělej na papír. Ctrl/⌘+Enter spustí.</p>
    <textarea id="xcode" class="code" spellcheck="false" style="min-height:70px">${esc(S.xCode || '//flight[tickets/ticket/@class = "F"]/@date')}</textarea>
-   <div class="row" style="margin-top:8px"><button class="btn" id="xrun">▶ Run</button><span class="muted" style="font-size:.85rem">Examples (incl. the INCORRECT ones – compare!):</span></div>
+   <div class="row" style="margin-top:8px"><button class="btn" id="xrun">▶ Spustit</button><span class="muted" style="font-size:.85rem">Příklady (včetně těch INCORRECT – porovnej!):</span></div>
    <div class="chips">${ex.map(e => `<button class="chip">${esc(e)}</button>`).join('')}</div>
    <div class="out" id="xout"></div></div>
-  <div class="card"><details><summary><b>📄 The flights XML (click to open)</b></summary>${C('xml', FLIGHTS_XML)}</details></div>`;
+  <div class="card"><details><summary><b>📄 XML s lety (klikni pro otevření)</b></summary>${C('xml', FLIGHTS_XML)}</details></div>`;
   const run = () => { S.xCode = $('#xcode').value; save(); $('#xout').innerHTML = runXPathHTML($('#xcode').value); };
   $('#xrun').onclick = run;
   $('#xcode').onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); } };
@@ -541,13 +541,13 @@ function renderFlash(v) {
   const nextCard = () => { const d = deck(); const minBox = Math.min(...d.map(c => S.flash[c.i] || 0)); const cand = d.filter(c => (S.flash[c.i] || 0) === minBox && c !== cur); cur = pick(cand.length ? cand : d); };
   const draw = () => {
     const d = deck(); const known = d.filter(c => (S.flash[c.i] || 0) >= 2).length;
-    v.innerHTML = `<h1 class="page">🃏 Flashcards</h1><div class="page-sub">${isTouch ? 'Tap to flip. Swipe → = know it, ← = again.' : 'Click the card (or Space) to flip. 1 = again, 2 = know it.'} Cards you know show up less.</div>
-    <div class="row">${['all', ...Object.keys(TOPICS)].map(k => `<button class="btn small ${k === topic ? '' : 'ghost'}" data-t="${k}">${k === 'all' ? 'All' : TOPICS[k].icon + ' ' + TOPICS[k].short}</button>`).join('')}<span class="spacer"></span><b>${known}/${d.length} known</b></div>
+    v.innerHTML = `<h1 class="page">🃏 Kartičky</h1><div class="page-sub">${isTouch ? 'Ťukni pro otočení. Táhni → = umím, ← = znovu.' : 'Klikni na kartičku (nebo mezerník) pro otočení. 1 = znovu, 2 = umím.'} Kartičky, které umíš, se ukazují méně.</div>
+    <div class="row">${['all', ...Object.keys(TOPICS)].map(k => `<button class="btn small ${k === topic ? '' : 'ghost'}" data-t="${k}">${k === 'all' ? 'Vše' : TOPICS[k].icon + ' ' + TOPICS[k].short}</button>`).join('')}<span class="spacer"></span><b>${known}/${d.length} umím</b></div>
     <div class="prog" style="margin:10px 0"><i style="width:${100 * known / d.length}%"></i></div>
     <div class="flash" id="fc" style="--c:${TOPICS[cur.t].color}"><div class="inner">
-      <div class="face"><span class="tag">${TOPICS[cur.t].short}</span><div class="q" style="margin-top:10px">${cur.q}</div><div class="muted" style="margin-top:14px;font-size:.85rem">think of the answer, then flip</div></div>
+      <div class="face"><span class="tag">${TOPICS[cur.t].short}</span><div class="q" style="margin-top:10px">${cur.q}</div><div class="muted" style="margin-top:14px;font-size:.85rem">vybav si odpověď, pak otoč</div></div>
       <div class="face back"><div class="big" style="font-weight:600">${cur.a}</div></div></div></div>
-    <div class="row" style="justify-content:center"><button class="btn bad" id="fa">1 · Again 🔁</button><button class="btn good" id="fk">2 · Know it ✅</button></div>`;
+    <div class="row" style="justify-content:center"><button class="btn bad" id="fa">1 · Znovu 🔁</button><button class="btn good" id="fk">2 · Umím ✅</button></div>`;
     $$('[data-t]', v).forEach(b => b.onclick = () => { topic = b.dataset.t; S.flashTopic = topic; save(); nextCard(); draw(); });
     $('#fc').onclick = () => $('#fc').classList.toggle('flipped');
     onSwipe($('#fc'), () => rate(1), () => rate(0));
@@ -566,16 +566,16 @@ function renderQuiz(v) {
     if (i >= qs.length) {
       const pct = Math.round(100 * score / qs.length);
       if (pct > S.quizBest) S.quizBest = pct; save(); if (pct >= 80) confetti(50);
-      v.innerHTML = `<h1 class="page">❓ Quiz done</h1><div class="card" style="text-align:center"><div class="points" style="--c:var(--accent)">${score}/${qs.length}</div><p>${pct >= 80 ? 'Excellent! 🎉' : pct >= 50 ? 'Solid. Check the Traps tabs for what you missed.' : 'That\'s what practice is for. Re-read the Traps lists, then try again 💪'}</p><button class="btn" id="again">Another round</button></div>`;
+      v.innerHTML = `<h1 class="page">❓ Kvíz hotový</h1><div class="card" style="text-align:center"><div class="points" style="--c:var(--accent)">${score}/${qs.length}</div><p>${pct >= 80 ? 'Výborně! 🎉' : pct >= 50 ? 'Solidní. Co ti uteklo, najdeš v záložkách Pasti.' : 'Od toho je procvičování. Projdi si Pasti a zkus to znovu 💪'}</p><button class="btn" id="again">Další kolo</button></div>`;
       $('#again').onclick = start; addXP(score * 3, '❓'); return;
     }
     const q = qs[i]; answered = false;
-    v.innerHTML = `<h1 class="page">❓ Quick quiz</h1>
-     <div class="row">${['all', ...Object.keys(TOPICS)].map(k => `<button class="btn small ${k === topic ? '' : 'ghost'}" data-t="${k}">${k === 'all' ? 'Mixed' : TOPICS[k].short}</button>`).join('')}<span class="spacer"></span>Question ${i + 1}/${qs.length} · score ${score}</div>
+    v.innerHTML = `<h1 class="page">❓ Rychlý kvíz</h1>
+     <div class="row">${['all', ...Object.keys(TOPICS)].map(k => `<button class="btn small ${k === topic ? '' : 'ghost'}" data-t="${k}">${k === 'all' ? 'Mix' : TOPICS[k].short}</button>`).join('')}<span class="spacer"></span>Otázka ${i + 1}/${qs.length} · skóre ${score}</div>
      <div class="prog" style="margin:10px 0"><i style="width:${100 * i / qs.length}%"></i></div>
      <div class="card check" style="--c:${TOPICS[q.t].color}"><span class="tag">${TOPICS[q.t].short}</span><p class="big" style="font-weight:600">${esc(q.q)}</p>
       ${q.opts.map((o, j) => `<button class="opt" data-j="${j}">${esc(o)}</button>`).join('')}<div class="why" id="why"></div>
-      <div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn" id="qn" style="display:none">Next →</button></div></div>`;
+      <div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn" id="qn" style="display:none">Další →</button></div></div>`;
     $$('[data-t]', v).forEach(b => b.onclick = () => { topic = b.dataset.t; start(); });
     $$('.opt', v).forEach(b => b.onclick = () => {
       if (answered) return; answered = true;
@@ -591,85 +591,85 @@ function renderQuiz(v) {
 /* ===================== MOCK EXAM ===================== */
 let mockTimer = null;
 function renderMock(v) {
-  v.innerHTML = `<h1 class="page">⏱️ Mock exam</h1><div class="page-sub">Like the real thing: 4 sections, 30 points, 60 minutes. Do it on PAPER with your printed notes, then reveal & self-grade.</div>
-   <div class="card"><p>You'll get: a random SQL cost problem (9 b.), 2 MongoDB tasks (7 b.), 2 Cypher tasks (7 b.), 1 XPath + 1 XQuery task (7 b.).</p>
-   <button class="btn" id="mstart">Start 60-minute mock</button></div>
-   ${S.mocks.length ? `<div class="card"><h3>Previous attempts</h3>${S.mocks.map(m => `<div>${m.date}: <b>${m.total}/30</b> (SQL ${m.s.sql}, Mongo ${m.s.mongo}, Cypher ${m.s.cypher}, XML ${m.s.xml})</div>`).join('')}</div>` : ''}`;
+  v.innerHTML = `<h1 class="page">⏱️ Zkušební písemka</h1><div class="page-sub">Jako naostro: 4 části, 30 bodů, 60 minut. Piš na PAPÍR s vytištěnými poznámkami, pak odhal řešení a ohodnoť se.</div>
+   <div class="card"><p>Dostaneš: náhodný SQL příklad na cenu (9 b.), 2 příklady MongoDB (7 b.), 2 příklady Cypher (7 b.), 1 XPath + 1 XQuery (7 b.).</p>
+   <button class="btn" id="mstart">Spustit 60minutovou písemku</button></div>
+   ${S.mocks.length ? `<div class="card"><h3>Předchozí pokusy</h3>${S.mocks.map(m => `<div>${m.date}: <b>${m.total}/30</b> (SQL ${m.s.sql}, Mongo ${m.s.mongo}, Cypher ${m.s.cypher}, XML ${m.s.xml})</div>`).join('')}</div>` : ''}`;
   $('#mstart').onclick = () => startMock(v);
 }
 function startMock(v) {
-  const pickTasks = (t, n, filt) => shuffle(PRACTICE[t].map((p, i) => ({ ...p, i })).filter(filt || (p => p.d !== 'easy'))).slice(0, n);
+  const pickTasks = (t, n, filt) => shuffle(PRACTICE[t].map((p, i) => ({ ...p, i })).filter(filt || (p => p.d !== 'lehká'))).slice(0, n);
   const sec = {
     mongo: pickTasks('mongo', 2),
     cypher: pickTasks('cypher', 2),
-    xml: [...pickTasks('xml', 1, p => /XPath/.test(p.q) && p.d !== 'easy'), ...pickTasks('xml', 1, p => /XQuery/.test(p.q))]
+    xml: [...pickTasks('xml', 1, p => /XPath/.test(p.q) && p.d !== 'lehká'), ...pickTasks('xml', 1, p => /XQuery/.test(p.q))]
   };
   let left = 60 * 60;
-  v.innerHTML = `<div class="row" style="position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5"><span class="timer-big" id="mt">60:00</span><span class="spacer"></span><button class="btn" id="mfin">Finish & reveal</button></div>
-   <div class="card" style="--c:var(--sql)"><h2>1 · SQL evaluation & optimisation <span class="tag">9 b.</span></h2><div id="msql"></div></div>
+  v.innerHTML = `<div class="row" style="position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5"><span class="timer-big" id="mt">60:00</span><span class="spacer"></span><button class="btn" id="mfin">Odevzdat a odhalit</button></div>
+   <div class="card" style="--c:var(--sql)"><h2>1 · SQL vyhodnocování a optimalizace <span class="tag">9 b.</span></h2><div id="msql"></div></div>
    ${['mongo', 'cypher', 'xml'].map((t, si) => `<div class="card" style="border-top:4px solid ${TOPICS[t].color}"><h2>${si + 2} · ${TOPICS[t].name} <span class="tag">7 b.</span></h2>
-     ${sec[t].map((p, j) => `<p><b>${String.fromCharCode(97 + j)})</b> ${p.q}</p><textarea placeholder="(or write on paper)"></textarea><div class="sol msol">${p.sol}</div>`).join('')}
-     <div class="sol msol row"><b>Self-score:</b> <input type="number" min="0" max="7" class="ms" data-t="${t}" style="width:70px"> / 7</div></div>`).join('')}
-   <div class="card sol msol" id="mres"><div class="row"><b>SQL self-score:</b> <input type="number" min="0" max="9" class="ms" data-t="sql" style="width:70px"> / 9 <span class="spacer"></span><button class="btn" id="msave">Save result</button></div></div>`;
+     ${sec[t].map((p, j) => `<p><b>${String.fromCharCode(97 + j)})</b> ${p.q}</p><textarea placeholder="(nebo piš na papír)"></textarea><div class="sol msol">${p.sol}</div>`).join('')}
+     <div class="sol msol row"><b>Moje body:</b> <input type="number" min="0" max="7" class="ms" data-t="${t}" style="width:70px"> / 7</div></div>`).join('')}
+   <div class="card sol msol" id="mres"><div class="row"><b>Body za SQL:</b> <input type="number" min="0" max="9" class="ms" data-t="sql" style="width:70px"> / 9 <span class="spacer"></span><button class="btn" id="msave">Uložit výsledek</button></div></div>`;
   renderGenerator($('#msql'), { mock: true });
   clearInterval(mockTimer);
-  mockTimer = setInterval(() => { left--; const el = $('#mt'); if (!el) { clearInterval(mockTimer); return; } el.textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0'); if (left === 600) toast('⏰ 10 minutes left'); if (left <= 0) { clearInterval(mockTimer); reveal(); } }, 1000);
-  const reveal = () => { clearInterval(mockTimer); $$('.msol').forEach(x => x.classList.add('show')); $('#gcheck') && $('#gcheck').click(); toast('Solutions revealed – grade yourself kindly 💛'); addCopyButtons(v); };
+  mockTimer = setInterval(() => { left--; const el = $('#mt'); if (!el) { clearInterval(mockTimer); return; } el.textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0'); if (left === 600) toast('⏰ Zbývá 10 minut'); if (left <= 0) { clearInterval(mockTimer); reveal(); } }, 1000);
+  const reveal = () => { clearInterval(mockTimer); $$('.msol').forEach(x => x.classList.add('show')); $('#gcheck') && $('#gcheck').click(); toast('Řešení odhalena – hodnoť se laskavě 💛'); addCopyButtons(v); };
   $('#mfin').onclick = reveal;
-  $('#msave').onclick = () => { const s = {}; $$('.ms').forEach(i => s[i.dataset.t] = Math.min(+i.value || 0, +i.max)); const total = s.sql + s.mongo + s.cypher + s.xml; S.mocks.unshift({ date: new Date().toLocaleString(), s, total }); save(); addXP(30, '⏱️ mock done'); if (total >= 20) confetti(60); route(); };
+  $('#msave').onclick = () => { const s = {}; $$('.ms').forEach(i => s[i.dataset.t] = Math.min(+i.value || 0, +i.max)); const total = s.sql + s.mongo + s.cypher + s.xml; S.mocks.unshift({ date: new Date().toLocaleString(), s, total }); save(); addXP(30, '⏱️ písemka hotová'); if (total >= 20) confetti(60); route(); };
 }
 
 /* ===================== CHEAT SHEET ===================== */
 function renderCheat(v) {
-  v.innerHTML = `<div class="row noprint"><h1 class="page">📄 Cheat sheet</h1><span class="spacer"></span><button class="btn" onclick="window.print()">🖨️ Print</button></div>
-  <p class="muted noprint">Open-book exam ⇒ print this (2 columns, compact). Add your PDF notes too.</p>
+  v.innerHTML = `<div class="row noprint"><h1 class="page">📄 Tahák</h1><span class="spacer"></span><button class="btn" onclick="window.print()">🖨️ Tisk</button></div>
+  <p class="muted noprint">Písemka je open book ⇒ vytiskni si tohle (2 sloupce, kompaktní). Přibal i PDF poznámky.</p>
   <div class="card cheat">
-  <h3 style="--c:var(--sql)">SQL cost (page I/Os)</h3>
+  <h3 style="--c:var(--sql)">Cena SQL (I/O stránek)</h3>
   <table><tr><td>b<sub>R</sub> = ⌊BLOCK/ROWAVG⌋</td><td>p<sub>R</sub> = ⌈n<sub>R</sub>/b<sub>R</sub>⌉</td><td>I = ⌈log n / log f<sub>I</sub>⌉</td></tr></table>
-  <table><tr><th>A = x</th><th>cost</th></tr><tr><td>scan, unique / non-unique</td><td>p/2 (worst p) / p</td></tr><tr><td>unique index, heap</td><td>I + 1</td></tr><tr><td>IOT</td><td>I</td></tr><tr><td>non-unique index</td><td>I + n<sub>x</sub> (+⌈n<sub>x</sub>/b<sub>I</sub>⌉−1)</td></tr><tr><td>composite (A,B) on A</td><td>I + n<sub>x</sub>/b<sub>I</sub> − 1</td></tr>
-  <tr><th>range, k rows</th><th></th></tr><tr><td>unclustered</td><td>I + k/b<sub>I</sub> + k</td></tr><tr><td>clustered</td><td>I + k/b<sub>I</sub> + k/b<sub>R</sub></td></tr><tr><td>index only (half)</td><td>I + p<sub>I</sub>/2</td></tr><tr><td>index cluster (key)</td><td>I + n<sub>x</sub>/b<sub>X</sub></td></tr></table>
-  <table><tr><th>join / sort</th><th>cost</th></tr><tr><td>NL (R smaller, outer)</td><td>p<sub>R</sub> + ⌈p<sub>R</sub>/(M−2)⌉·p<sub>S</sub></td></tr><tr><td>NL, M=3</td><td>p<sub>R</sub> + p<sub>R</sub>·p<sub>S</sub></td></tr><tr><td>NL, M ≥ p<sub>R</sub>+2</td><td>p<sub>R</sub> + p<sub>S</sub></td></tr>
-  <tr><td>sort passes</td><td>1 + ⌈log<sub>M−1</sub>⌈p/M⌉⌉</td></tr><tr><td>sort cost</td><td>2·passes·p (−2M with PQ)</td></tr><tr><td>merge join</td><td>sort R + sort S + p<sub>R</sub> + p<sub>S</sub>; M ≥ √p<sub>S</sub>: ≈3(p<sub>R</sub>+p<sub>S</sub>)</td></tr>
-  <tr><td>selectivity A = x</td><td>1/V(A,R); range: uniform from MIN/MAX</td></tr></table>
-  <p>Plan tips: push σ and π down · smaller relation outer · indexes/clusters · count materialisation writes · state assumptions · improvise (UNION ≈ read + sort for dedup).</p>
-  <p>EMP/DEPT ref: p<sub>EMP</sub>=500, I=3; p<sub>DEPT</sub>=3, I=1 · NL M=3/4/5: 1503/1003/503 · cluster join: 6. Sailors: P1 501 000 · P2 4060 · P3 2770 · P5 ≈1010 · Q2 ≈10.</p>
+  <table><tr><th>A = x</th><th>cena</th></tr><tr><td>scan, unikátní / neunikátní</td><td>p/2 (nejhůř p) / p</td></tr><tr><td>unikátní index, heap</td><td>I + 1</td></tr><tr><td>IOT</td><td>I</td></tr><tr><td>neunikátní index</td><td>I + n<sub>x</sub> (+⌈n<sub>x</sub>/b<sub>I</sub>⌉−1)</td></tr><tr><td>složený (A,B), dotaz na A</td><td>I + n<sub>x</sub>/b<sub>I</sub> − 1</td></tr>
+  <tr><th>rozsah, k řádků</th><th></th></tr><tr><td>neclusterovaný</td><td>I + k/b<sub>I</sub> + k</td></tr><tr><td>cluster</td><td>I + k/b<sub>I</sub> + k/b<sub>R</sub></td></tr><tr><td>jen index (polovina)</td><td>I + p<sub>I</sub>/2</td></tr><tr><td>indexovaný cluster (klíč)</td><td>I + n<sub>x</sub>/b<sub>X</sub></td></tr></table>
+  <table><tr><th>join / řazení</th><th>cena</th></tr><tr><td>NL (R menší, vnější)</td><td>p<sub>R</sub> + ⌈p<sub>R</sub>/(M−2)⌉·p<sub>S</sub></td></tr><tr><td>NL, M=3</td><td>p<sub>R</sub> + p<sub>R</sub>·p<sub>S</sub></td></tr><tr><td>NL, M ≥ p<sub>R</sub>+2</td><td>p<sub>R</sub> + p<sub>S</sub></td></tr>
+  <tr><td>průchody řazení</td><td>1 + ⌈log<sub>M−1</sub>⌈p/M⌉⌉</td></tr><tr><td>cena řazení</td><td>2·průchody·p (−2M s PQ)</td></tr><tr><td>merge join</td><td>sort R + sort S + p<sub>R</sub> + p<sub>S</sub>; M ≥ √p<sub>S</sub>: ≈3(p<sub>R</sub>+p<sub>S</sub>)</td></tr>
+  <tr><td>selektivita A = x</td><td>1/V(A,R); rozsah: rovnoměrně z MIN/MAX</td></tr></table>
+  <p>Tipy k plánům: σ a π posunout dolů · menší relace vně · indexy/clustery · započítej zápisy při materializaci · uveď předpoklady · improvizuj (UNION ≈ čtení + řazení kvůli duplicitám).</p>
+  <p>EMP/DEPT z cvičení: p<sub>EMP</sub>=500, I=3; p<sub>DEPT</sub>=3, I=1 · NL M=3/4/5: 1503/1003/503 · cluster join: 6. Sailors: P1 501 000 · P2 4060 · P3 2770 · P5 ≈1010 · Q2 ≈10.</p>
 
   <h3 style="--c:var(--mongo)">MongoDB</h3>
-  ${C('mongo', `find(query, projection).sort({f: 1|-1}).skip(n).limit(n)      // order: sort→skip→limit
+  ${C('mongo', `find(query, projection).sort({f: 1|-1}).skip(n).limit(n)      // pořadí: sort→skip→limit
 {"a.b": v}  {f: {$gt|$gte|$lt|$lte|$ne|$eq: v}}  {f: {$in|$nin: [..]}}  {f: {$exists: true}}
 {f: {$regex: /x$/}}  {arr: v} contains  {arr: {$all: [..]}}  {arr: {$size: n}}  {"arr.0": {$exists: 1}}
-{arr: {$elemMatch: {a: 1, b: 2}}}   // SAME element      $or/$and: [q, q]   {f: {$not: {$gt: 5}}}
+{arr: {$elemMatch: {a: 1, b: 2}}}   // STEJNÝ prvek      $or/$and: [q, q]   {f: {$not: {$gt: 5}}}
 {$expr: {$eq: [{$month: "$d"}, 12]}}   {$dateToString: {format: "%Y-%m-%d", date: "$d"}}
 proj: {a: 1, _id: 0} | {a: 0}  {arr: {$slice: n | -n | [skip, n]}}  {arr: {$elemMatch: q}}  {"arr.$": 1}
-$set $unset $rename $inc $mul | $push/$addToSet {$each: [..]} | $pop 1=LAST -1=FIRST | $pull v|query
+$set $unset $rename $inc $mul | $push/$addToSet {$each: [..]} | $pop 1=POSLEDNÍ -1=PRVNÍ | $pull v|query
 aggregate([{$match}, {$unwind: "$arr"}, {$lookup: {from, localField, foreignField, as}},
   {$group: {_id: "$k", n: {$sum: 1}, avg: {$avg: "$x"}, all: {$push: "$y"}}}, {$project}, {$sort}, {$limit}])`)}
 
   <h3 style="--c:var(--cypher)">Cypher</h3>
   ${C('cypher', `(m:MOVIE:L2 {id: "x"})   -[r:T1|T2 *min..max {p: v}]->   -- any dir   --> any type
-* = 1..∞   *3   *..5 = 1..5   *2..   *0..      transfers = hops − 1  (≤4 transfers = *1..5)
+* = 1..∞   *3   *..5 = 1..5   *2..   *0..      přestupy = hrany − 1  (≤4 přestupy = *1..5)
 MATCH p = ... OPTIONAL MATCH ... WHERE ... WITH x, COUNT(y) AS n WHERE n > 1 RETURN DISTINCT ...
 ORDER BY a DESC, b SKIP n LIMIT n   COUNT(*) vs COUNT(x)  SUM AVG MIN MAX COLLECT
 WHERE x IN [..] / "v" IN list  STARTS WITH | CONTAINS | ENDS WITH  =~ ".*re"  IS NULL
 WHERE (a)-[:T]->(:L)   NOT (...)   EXISTS { (m)-->(a) WHERE ... }   ANY|ALL|NONE|SINGLE (x IN l WHERE ..)
-[x IN l WHERE c | e]   [(a)-->(b) WHERE c | b.p]   l[0] l[-1] l[1..3] (upper excl.)   range(1,5)
+[x IN l WHERE c | e]   [(a)-->(b) WHERE c | b.p]   l[0] l[-1] l[1..3] (horní bez)   range(1,5)
 nodes(p) relationships(p) length(p) size(l)  reduce(acc = 0, r IN relationships(p) | acc + r.price)
-1 MATCH → rel. uniqueness (a ≠ s automatic); separate MATCHes → add WHERE a <> s
+1 MATCH → rel. uniqueness (a ≠ s samo); oddělené MATCH → přidej WHERE a <> s
 CREATE  MERGE  SET n.p = v  REMOVE  DETACH DELETE n`)}
 
   <h3 style="--c:var(--xml)">XPath / XQuery</h3>
-  ${C('xml', `axes: self child descendant descendant-or-self following-sibling following | parent ancestor
-      ancestor-or-self preceding-sibling preceding | attribute      tests: name * text() node()
+  ${C('xml', `osy: self child descendant descendant-or-self following-sibling following | parent ancestor
+      ancestor-or-self preceding-sibling preceding | attribute      testy: name * text() node()
 // = /descendant-or-self::node()/   @ = attribute::   . = self::node()   .. = parent::node()   [n] = [position()=n]
-//ticket[last()] = last per parent   (//ticket)[last()] = last overall   .// inside predicate, not //
-= != < (general, existential: some pair)   eq ne lt (singletons, else error)   is << >>
-not(X = "F")  ≠  X != "F"      count(.//t[@c = "F"])  not  count(.//t/@c = "F")
+//ticket[last()] = poslední v rodiči   (//ticket)[last()] = poslední celkově   v predikátu .// ne //
+= != < (general, existenční: nějaká dvojice)   eq ne lt (singletony, jinak chyba)   is << >>
+not(X = "F")  ≠  X != "F"      count(.//t[@c = "F"])  ne  count(.//t/@c = "F")
 count sum avg min max distinct-values data string-join(seq, ", ") exists empty name contains starts-with
-join idiom: //flight[line = //line[arrival/airport/@country = "DEU"]/@number]
+idiom joinu: //flight[line = //line[arrival/airport/@country = "DEU"]/@number]
 for $x in S  let $y := S  where C  order by $a descending, $b  return E
-some|every $x in S satisfies C       if (C) then A else B   (else mandatory)
+some|every $x in S satisfies C       if (C) then A else B   (else povinné)
 <e a="{ $x/@code }">{ data($x/@n) }</e>     element e { attribute a { .. }, element c { .. }, text { .. } }
-{ $n/@number } in content → becomes an ATTRIBUTE; use data() / text()`)}
+{ $n/@number } v obsahu → stane se ATRIBUTEM; použij data() / text()`)}
   </div>`;
 }
 
@@ -683,7 +683,7 @@ some|every $x in S satisfies C       if (C) then A else B   (else mandatory)
     running = !running; $('#pomoGo').textContent = running ? '⏸' : '▶';
     if (running) id = setInterval(() => {
       left--; show();
-      if (left <= 0) { beep(); brk = !brk; left = (brk ? 5 : 25) * 60; box.classList.toggle('break', brk); toast(brk ? '☕ Break! Stand up, drink water, 5 min.' : '🍅 Back to it – just one card.'); if (brk) addXP(20, '🍅 sprint done'); }
+      if (left <= 0) { beep(); brk = !brk; left = (brk ? 5 : 25) * 60; box.classList.toggle('break', brk); toast(brk ? '☕ Pauza! Protáhni se, napij se, 5 min.' : '🍅 Zpátky do toho – jen jedna kartička.'); if (brk) addXP(20, '🍅 sprint hotový'); }
     }, 1000); else clearInterval(id);
   };
   $('#pomoReset').onclick = () => { clearInterval(id); running = false; brk = false; left = 25 * 60; box.classList.remove('break'); $('#pomoGo').textContent = '▶'; show(); };
@@ -720,7 +720,7 @@ var Sync = {
   badge() { return this.status === 'busy' ? '🔄' : this.status === 'error' ? '⚠️ sync' : '☁️ ✓'; },
   async api(path, opts) {
     const r = await fetch('https://api.github.com' + path, Object.assign({}, opts, { headers: { Authorization: 'Bearer ' + this.cfg.token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' } }));
-    if (!r.ok) throw new Error(r.status === 401 ? 'Token rejected (expired or wrong).' : r.status === 403 || r.status === 404 ? 'Token has no gist permission.' : 'GitHub error ' + r.status);
+    if (!r.ok) throw new Error(r.status === 401 ? 'Token odmítnut (vypršel nebo je špatně).' : r.status === 403 || r.status === 404 ? 'Token nemá oprávnění ke gistům.' : 'Chyba GitHubu ' + r.status);
     return r.json();
   },
   async connect(token) {
@@ -751,33 +751,33 @@ var Sync = {
   paint() { const p = document.getElementById('syncPill'); if (p) p.textContent = this.badge(); const s = document.getElementById('syncState'); if (s) s.innerHTML = syncStateHTML(); }
 };
 function syncStateHTML() {
-  if (!Sync.on()) return '<span class="muted">Not connected on this device.</span>';
-  return Sync.status === 'error' ? `<span style="color:var(--bad)">⚠️ ${esc(Sync.err)}</span>` : Sync.status === 'busy' ? '🔄 Syncing…' : `✅ Connected${Sync.last ? ' · last sync ' + Sync.last.toLocaleTimeString() : ''}`;
+  if (!Sync.on()) return '<span class="muted">Na tomto zařízení není připojeno.</span>';
+  return Sync.status === 'error' ? `<span style="color:var(--bad)">⚠️ ${esc(Sync.err)}</span>` : Sync.status === 'busy' ? '🔄 Synchronizuji…' : `✅ Připojeno${Sync.last ? ' · poslední synchronizace ' + Sync.last.toLocaleTimeString() : ''}`;
 }
 function renderSync(v) {
   const code = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
-  v.innerHTML = `<h1 class="page">🔄 Sync progress</h1><div class="page-sub">Keep laptop and phone in step. Progress is merged, never overwritten: anything finished on either device stays finished.</div>
-  <div class="card"><h3 style="margin-top:0">☁️ Automatic sync via your GitHub (recommended)</h3>
-   <p>Progress is stored in a <b>private (secret) Gist</b> in your own GitHub account. No other server involved. Syncs automatically a few seconds after each change and when you open the app.</p>
+  v.innerHTML = `<h1 class="page">🔄 Synchronizace postupu</h1><div class="page-sub">Notebook a mobil budou mít stejný postup. Postup se slučuje, nikdy nepřepisuje: co dokončíš na jednom zařízení, zůstane hotové.</div>
+  <div class="card"><h3 style="margin-top:0">☁️ Automatická synchronizace přes tvůj GitHub (doporučeno)</h3>
+   <p>Postup se ukládá do <b>soukromého (secret) Gistu</b> na tvém vlastním GitHub účtu. Žádný jiný server. Synchronizuje se automaticky pár sekund po každé změně a při otevření aplikace.</p>
    <p id="syncState">${syncStateHTML()}</p>
-   ${Sync.on() ? `<div class="row"><button class="btn" id="snow">Sync now</button><button class="btn ghost" id="soff">Disconnect this device</button></div>` : `
-   <ol><li>Open <a href="https://github.com/settings/tokens/new?scopes=gist&description=NI-PDB%20study%20sync" target="_blank" rel="noopener">GitHub → new token (classic)</a>. The <b>gist</b> scope is pre-selected; that's the only one needed. Pick an expiry after your exam, then <b>Generate token</b>.</li>
-   <li>Copy the token and paste it here. Do the same on your other device (same token is fine).</li></ol>
-   <div class="row"><input type="password" id="stok" placeholder="ghp_…" autocomplete="off" style="flex:1;min-width:200px"><button class="btn" id="scon">Connect</button></div>
-   <p class="muted" style="font-size:.85rem">The token is only saved in this browser and only sent to api.github.com. It can only touch gists. You can revoke it any time in GitHub settings.</p>`}
+   ${Sync.on() ? `<div class="row"><button class="btn" id="snow">Synchronizovat teď</button><button class="btn ghost" id="soff">Odpojit toto zařízení</button></div>` : `
+   <ol><li>Otevři <a href="https://github.com/settings/tokens/new?scopes=gist&description=NI-PDB%20study%20sync" target="_blank" rel="noopener">GitHub → nový token (classic)</a>. Scope <b>gist</b> je předvybraný a nic jiného není potřeba. Nastav expiraci až po písemce a klikni na <b>Generate token</b>.</li>
+   <li>Token zkopíruj a vlož sem. Na druhém zařízení udělej totéž (stejný token je OK).</li></ol>
+   <div class="row"><input type="password" id="stok" placeholder="ghp_…" autocomplete="off" style="flex:1;min-width:200px"><button class="btn" id="scon">Připojit</button></div>
+   <p class="muted" style="font-size:.85rem">Token se ukládá jen v tomto prohlížeči a posílá se jen na api.github.com. Má přístup jen ke gistům. Kdykoli ho můžeš zrušit v nastavení GitHubu.</p>`}
   </div>
-  <div class="card"><h3 style="margin-top:0">📋 Manual: sync code (no account needed)</h3>
-   <p>Copy this code on one device, paste it on the other and press <b>Merge</b>.</p>
+  <div class="card"><h3 style="margin-top:0">📋 Ručně: synchronizační kód (bez účtu)</h3>
+   <p>Zkopíruj kód na jednom zařízení, vlož ho na druhém a stiskni <b>Sloučit</b>.</p>
    <textarea id="mycode" readonly style="min-height:70px">${code}</textarea>
-   <div class="row" style="margin-top:6px"><button class="btn ghost small" id="ccopy">📋 Copy my code</button>${navigator.share ? '<button class="btn ghost small" id="cshare">📤 Share…</button>' : ''}</div>
-   <textarea id="incode" placeholder="Paste a code from your other device…" style="min-height:70px;margin-top:12px"></textarea>
-   <div class="row" style="margin-top:6px"><button class="btn small" id="cmerge">Merge into this device</button></div>
+   <div class="row" style="margin-top:6px"><button class="btn ghost small" id="ccopy">📋 Kopírovat můj kód</button>${navigator.share ? '<button class="btn ghost small" id="cshare">📤 Sdílet…</button>' : ''}</div>
+   <textarea id="incode" placeholder="Vlož kód z druhého zařízení…" style="min-height:70px;margin-top:12px"></textarea>
+   <div class="row" style="margin-top:6px"><button class="btn small" id="cmerge">Sloučit do tohoto zařízení</button></div>
   </div>`;
   if (Sync.on()) { $('#snow').onclick = () => Sync.now(); $('#soff').onclick = () => { Sync.disconnect(); route(); }; }
-  else $('#scon').onclick = async () => { const t = $('#stok').value; if (!t.trim()) return; $('#syncState').innerHTML = '🔄 Connecting…'; try { await Sync.connect(t); toast('☁️ Connected – progress synced'); route(); } catch (e) { Sync.disconnect(); $('#syncState').innerHTML = `<span style="color:var(--bad)">⚠️ ${esc(e.message)}</span>`; } };
-  $('#ccopy').onclick = () => { navigator.clipboard.writeText(code); toast('Copied'); };
-  if ($('#cshare')) $('#cshare').onclick = () => navigator.share({ title: 'NI-PDB progress', text: code }).catch(() => {});
-  $('#cmerge').onclick = () => { try { const other = JSON.parse(decodeURIComponent(escape(atob($('#incode').value.trim())))); applyState(mergeState(JSON.parse(JSON.stringify(S)), other)); save(); toast('✅ Merged'); route(); } catch (e) { toast('⚠️ That code is not valid'); } };
+  else $('#scon').onclick = async () => { const t = $('#stok').value; if (!t.trim()) return; $('#syncState').innerHTML = '🔄 Připojuji…'; try { await Sync.connect(t); toast('☁️ Připojeno – postup synchronizován'); route(); } catch (e) { Sync.disconnect(); $('#syncState').innerHTML = `<span style="color:var(--bad)">⚠️ ${esc(e.message)}</span>`; } };
+  $('#ccopy').onclick = () => { navigator.clipboard.writeText(code); toast('Zkopírováno'); };
+  if ($('#cshare')) $('#cshare').onclick = () => navigator.share({ title: 'NI-PDB postup', text: code }).catch(() => {});
+  $('#cmerge').onclick = () => { try { const other = JSON.parse(decodeURIComponent(escape(atob($('#incode').value.trim())))); applyState(mergeState(JSON.parse(JSON.stringify(S)), other)); save(); toast('✅ Sloučeno'); route(); } catch (e) { toast('⚠️ Tenhle kód není platný'); } };
 }
 if (Sync.on()) Sync.now();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Sync.now(); else if (Sync.timer) { clearTimeout(Sync.timer); Sync.now(); } });

@@ -1,6 +1,6 @@
 {
-  "name": "NI-PDB study",
-  "short_name": "PDB study",
+  "name": "NI-PDB příprava",
+  "short_name": "PDB příprava",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#14161c",
