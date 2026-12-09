@@ -357,6 +357,28 @@ body.light{--kn:#1d4ed8;--kb:#15803d;--kp:#c2410c;--ki:#7e22ce;--km:#be185d;--kk
 .ax-n.on{background:var(--accent);color:#1b1d24;font-weight:800}
 .anat,.arrvis,.pipe{container-type:inline-size}
 @container (max-width:520px){.arr-r{grid-template-columns:minmax(0,1fr) auto}.arr-l{grid-column:1/-1}}
+/* --- vizualizace Cypher --- */
+.gvis,.tblv{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0}
+.gvis svg{width:100%;height:auto;display:block}
+.gn circle{stroke-width:2;fill:var(--panel)}
+.gn.movie circle{stroke:var(--cypher)}.gn.actor circle{stroke:var(--sql)}.gn.airport circle{stroke:var(--xml)}
+.gn text{font:700 11px var(--mono);fill:var(--text);text-anchor:middle}
+.gn text.cap{font:500 10px var(--mono);fill:var(--muted)}
+.gn.hl circle{fill:color-mix(in srgb,var(--accent) 35%,var(--panel));stroke:var(--accent);stroke-width:3}
+.gn.dim,.ge.dim{opacity:.35}
+.ge line{stroke:var(--muted);stroke-width:1.5}
+.ge text{font:600 10px var(--mono);fill:var(--muted);text-anchor:middle}
+.ge.hl line{stroke:var(--accent);stroke-width:3}
+.ge.hl text{fill:var(--accent);font-weight:800;font-size:12px}
+.arr{fill:var(--muted)}.arrh{fill:var(--accent)}
+.tbls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tbls .tblv{margin:6px 0}
+.tblv table{width:auto;font-family:var(--mono);font-size:.82rem;margin:0}
+.tblv td,.tblv th{padding:3px 10px}
+.tblv tr.hit td{background:color-mix(in srgb,var(--good) 22%,transparent);font-weight:700}
+.tblv tr.miss td{text-decoration:line-through;opacity:.5}
+.tblv tr.dup td{opacity:.5;font-style:italic}
+.tblv td i{color:var(--bad);font-style:normal;font-weight:700}
 body:not(.has-ai) .ai-only{display:none!important}
 #ai{position:fixed;right:16px;bottom:16px;width:min(460px,calc(100vw - 32px));height:min(78vh,700px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.45);z-index:70;overflow:hidden}
 #ai[hidden]{display:none}

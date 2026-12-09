@@ -328,6 +328,7 @@ ${PIPE('Pipeline objednávek: dokumenty tečou zleva doprava', [["kolekce orders
 LESSONS.cypher = [
 { t: 'Property graph model', min: 2, html: `
 <div class="tldr">Uzly mají 0+ labelů a properties. Hrany (relationships) mají právě JEDEN typ, směr a properties.</div>
+${MGRAPH('Graf z přednášky: šipky vedou od FILMU k HERCI', [], [], 'fialové kruhy = :MOVIE, modré = :ACTOR, každá šipka = hrana typu PLAY. Štěstí nemá herce, Vilhelmová nehrála v ničem.') + ANAT([["(m:MOVIE {title: \"Samotáři\"})", "i", "UZEL: 0+ labelů + properties"], ["-[:PLAY {role: \"Jakub\"}]->", "p", "HRANA: právě 1 typ + směr + properties"], ["(a:ACTOR {name: \"Jiří Macháček\"})", "n", "UZEL"]], 'Jedna hrana grafu zapsaná v Cypheru')}
 <p>Schéma z přednášek: <code>(:MOVIE {id, title, year, genres, language})-[:PLAY]->(:ACTOR {name, year})</code>, <code>(:ACTOR)-[:KNOW]-(:ACTOR)</code>. Graf z cvičení: <code>(:AIRPORT {name, code})-[:DIRECT {price}]->(:AIRPORT)</code>.</p>
 <div class="trap">Směr v datech z přednášek: <b>MOVIE ukazuje na ACTOR</b> (<code>(m:MOVIE)-[:PLAY]->(a:ACTOR)</code>). Vestavěný Neo4j movie guide je opačně: <code>(p:Person)-[:ACTED_IN]->(m:Movie)</code>. Čti schéma v zadání!</div>
 <div class="tip">Neznámý graf? <code>CALL db.schema.visualization()</code>. Smazání: <code>MATCH (n) DETACH DELETE n</code>.</div>`,
@@ -335,6 +336,7 @@ LESSONS.cypher = [
 
 { t: 'Node pattern', min: 2, html: `
 <div class="tldr">( proměnná : LABEL1 : LABEL2 { prop: hodnota, ... } ) — každá část je volitelná.</div>
+${ANAT([["(", null, ""], ["m", "k", "proměnná"], [":MOVIE:COMEDY", "i", "labely – musí mít VŠECHNY"], [" {year: 2007}", "p", "properties – musí sedět VŠECHNY"], [")", null, ""]], 'Části node patternu') + ARRS('Které uzly najde (:ACTOR:DIRECTOR)?', [["labely uzlu", ["ACTOR"], [0], false, "chybí DIRECTOR"], ["labely uzlu", ["ACTOR", "DIRECTOR"], [0, 1], true, ""], ["labely uzlu", ["ACTOR", "DIRECTOR", "WRITER"], [0, 1], true, "další labely navíc nevadí"], ["labely uzlu", ["DIRECTOR"], [0], false, "chybí ACTOR"]])}
 ${C('cypher', `()                                  // libovolný uzel
 (m)                                 // libovolný uzel navázaný na m
 (:MOVIE)                            // label
@@ -346,6 +348,7 @@ ${C('cypher', `()                                  // libovolný uzel
 
 { t: 'Relationship pattern', min: 3, html: `
 <div class="tldr">-[ proměnná : TYP1 | TYP2 * délka { props } ]-&gt;   Šipka je volitelná (pak libovolný směr).</div>
+${ANAT([["-[", null, ""], ["r", "k", "proměnná"], [":PLAY|DIRECT", "i", "typ – JEDEN z (OR)"], [" *1..3", "m", "délka (volitelné)"], [" {role: \"Ivan\"}", "p", "properties"], ["]->", null, "směr: -> / <- / -- (jedno)"]], 'Části relationship patternu') + ARRS('Které hrany projdou -[:PLAY|DIRECT]-?', [["typ hrany", ["PLAY"], [0], true, ""], ["typ hrany", ["DIRECT"], [0], true, ""], ["typ hrany", ["KNOW"], [], false, "není v seznamu"]])}
 ${C('cypher', `(m)-->(a)                   // libovolný typ, m → a
 (m)--(a)                    // libovolný typ i směr
 (a)<-[:PLAY]-(m)            // typ PLAY, m → a
@@ -353,6 +356,7 @@ ${C('cypher', `(m)-->(a)                   // libovolný typ, m → a
 (a)-[:DIRECT {price: 50}]->(b)`)}
 <ul><li>Podmínka na typ: <b>jeden z</b> uvedených typů (OR, na rozdíl od labelů).</li>
 <li>Property map: všechny vlastnosti musí sedět.</li></ul>
+${MGRAPH('(:ACTOR {name: "Jiri Machacek"})<-[:PLAY]-(n:MOVIE)', ['MA','VL','SA','ME'], [['VL','MA'],['SA','MA'],['ME','MA']], 'výsledek: 3 filmy – Vratné lahve, Samotáři, Medvídek')}
 <p>Pět ekvivalentních způsobů, jak najít názvy filmů s Jiřím Macháčkem:</p>
 ${C('cypher', `MATCH (:ACTOR {name: "Jiri Machacek"})<--(n:MOVIE) RETURN n.title;
 MATCH (:ACTOR {name: "Jiri Machacek"})--(n:MOVIE) RETURN n.title;
@@ -373,6 +377,7 @@ RETURN [x IN nodes(path) | x.code] AS total_path,
 ORDER BY total_price LIMIT 3;`)}
 <div class="hops"><span class="ap">sf</span><span class="fl">─✈→</span><span class="ap tr">A</span><span class="fl">─✈→</span><span class="ap tr">B</span><span class="fl">─✈→</span><span class="ap tr">C</span><span class="fl">─✈→</span><span class="ap tr">D</span><span class="fl">─✈→</span><span class="ap">ny</span></div>
 <p class="muted" style="margin-top:-4px">5 letů (✈ = hrany) a 4 přestupy (zvýrazněná letiště). Proto „≤ 4 přestupy" = <code>*1..5</code>.</p>
+${AGRAPH('Platná cesta pro *1..5: sf → la → sf → ch → ny', ['sf','la','ch','ny'], 'uzel sf je na cestě dvakrát (to smí), ale každá hrana jen jednou. Cena = 50 + 50 + 250 + 250 = 600.')}
 <div class="trap"><b>Hrany vs přestupy</b>: „maximálně 4 přestupy" = maximálně <b>5</b> letů = <code>*1..5</code>. Přestupy = hrany − 1.</div>
 <div class="tip">V rámci jednoho MATCH se hrana v cestě nikdy nepoužije dvakrát (<b>relationship uniqueness</b>), ale uzly se opakovat MŮŽOU (sf → la → sf → ch je platné!). Vyzkoušej v 🕸️ průzkumníku cest.</div>
 <div class="trap">Neorientované cesty <code>-[:KNOW*]-</code> se vrací do startu → přidej <code>WHERE s &lt;&gt; a</code> a <code>DISTINCT</code>.</div>`,
@@ -393,11 +398,13 @@ RETURN DISTINCT a;
 MATCH (m:MOVIE)
 OPTIONAL MATCH (m)-[:PLAY]->(a:ACTOR)
 RETURN m.title, a.name;                       // a.name je null u filmů bez herců`)}
-<div class="trap">Zapomenuté DISTINCT: herec, který s Trojanem hrál ve 2 filmech, se vypíše dvakrát.</div>`,
+<div class="trap">Zapomenuté DISTINCT: herec, který s Trojanem hrál ve 2 filmech, se vypíše dvakrát.</div>
+${MGRAPH('Kdo hrál s Ivanem Trojanem?', ['TR','SA','ME','MA','SC'], [['SA','TR'],['ME','TR'],['SA','MA'],['SA','SC'],['ME','MA']]) + TBLS(TBL('Jeden MATCH – řádky řešení', ['s','m','a'], [[['Trojan','Samotáři','Macháček'],''],[['Trojan','Samotáři','Schneiderová'],''],[['Trojan','Medvídek','Macháček'],'']]), TBL('RETURN DISTINCT a', ['a'], [[['Macháček'],'hit'],[['Schneiderová'],'hit']])) + TBL('Dva MATCH – bez WHERE a <> s by tu byl i Trojan', ['s','m','a'], [[['Trojan','Samotáři','Trojan'],'miss'],[['Trojan','Samotáři','Macháček'],''],[['Trojan','Samotáři','Schneiderová'],''],[['Trojan','Medvídek','Trojan'],'miss'],[['Trojan','Medvídek','Macháček'],'']]) + TBL('OPTIONAL MATCH – film bez herců dostane null', ['m.title','a.name'], [[['Samotáři','Trojan'],''],[['Samotáři','Macháček'],''],[['…','…'],''],[['Štěstí',null],'hit']])}`,
   check: { q: 'Proč verze se 2 MATCH potřebuje WHERE a <> s?', opts: ['Vyžaduje to syntaxe', 'Relationship uniqueness platí jen v rámci jednoho MATCH, takže a se může navázat na s', 'Nepotřebuje'], a: 1, why: 'V jednom patternu nejde hranu PLAY k s znovu použít pro a; mezi MATCH klauzulemi ano.' } },
 
 { t: 'Podmínky ve WHERE', min: 3, html: `
 <div class="tldr">Porovnání, IS NULL, IN (funguje oběma směry), řetězcové operace, regex =~, pattern jako podmínka, EXISTS {}, predikáty ALL/ANY/NONE/SINGLE.</div>
+${ARRS('m.title = "Muži v naději a Bobule"', [["STARTS WITH \"Muži\"", ["Muži v naději a Bobule"], [0], true, ""], ["CONTAINS \"naději\"", ["Muži v naději a Bobule"], [0], true, ""], ["ENDS WITH \"Bobule\"", ["Muži v naději a Bobule"], [0], true, ""], ["=~ \"Bobule\"", ["Muži v naději a Bobule"], [], false, "regex musí pokrýt CELÝ řetězec"], ["=~ \".*Bobule\"", ["Muži v naději a Bobule"], [0], true, ".* = cokoli před"]]) + ARRS('IN funguje oběma směry', [["m.language IN [\"cs\", \"sk\"]", ["cs", "sk"], [0], true, "hodnota je v seznamu (m.language = \"cs\")"], ["\"comedy\" IN m.genres", ["comedy", "drama"], [0], true, "seznam property obsahuje hodnotu"]])}
 ${C('cypher', `WHERE m.year >= 2005 AND m.year <> 2010
 WHERE a.year IS NULL
 WHERE m.language IN ["cs", "sk"]          // hodnota v seznamu
@@ -418,6 +425,7 @@ MATCH (m:MOVIE) WHERE SIZE([p = (m)-[:PLAY]->(:ACTOR) | p]) >= 1 RETURN m;`)}`,
 
 { t: 'RETURN, řazení, agregace', min: 4, html: `
 <div class="tldr">Neagregované sloupce v RETURN jsou implicitní klíče GROUP BY. COUNT, SUM, MIN, MAX, AVG, COLLECT.</div>
+${TBLS(TBL('MATCH (a)<-[:PLAY]-(m) WHERE a.year >= 1965', ['a','m'], [[['Macháček','Vratné lahve'],''],[['Macháček','Samotáři'],''],[['Macháček','Medvídek'],''],[['Schneiderová','Samotáři'],'']]), TBL('RETURN a.name, COUNT(m), COLLECT(m.title)', ['a.name','count','movies'], [[['Macháček','3','[Vratné lahve, Samotáři, Medvídek]'],'hit'],[['Schneiderová','1','[Samotáři]'],'hit']])) + '<p class="muted" style="margin-top:-4px">☝️ a.name není agregace → stává se klíčem skupiny. Vilhelmová (bez filmu) chybí.</p>' + TBL('S OPTIONAL MATCH se objeví i ona', ['a.name','count','movies'], [[['Macháček','3','[…]'],''],[['Schneiderová','1','[Samotáři]'],''],[['Vilhelmová','0','[]'],'hit']])}
 ${C('cypher', `MATCH (a:ACTOR) WHERE a.year >= 1965
 RETURN a.name, a.year ORDER BY a.year DESC, a.name ASC;
 
@@ -431,6 +439,7 @@ ORDER BY actors DESC SKIP 0 LIMIT 5;`)}
 
 { t: 'WITH – řetězení částí dotazu', min: 4, html: `
 <div class="tldr">WITH je jako RETURN uprostřed dotazu: pustí dál jen uvedené proměnné, umí agregovat a filtrovat agregace (jako HAVING).</div>
+${PIPE('Co žije po každém kroku (čtverečky = řádky)', [["MATCH (m:MOVIE)", "proměnné: m", 4], ["WITH m, SIZE(…) AS actors", "m, actors (2, 3, 2, 0)", 4], ["WITH AVG(actors) AS average", "jen average = 1,75 – m zmizelo!", 1], ["MATCH (m) WHERE SIZE(…) > average", "average, m: Vratné, Samotáři, Medvídek", 3], ["MATCH (m)-[:PLAY]->(a)", "herci těch filmů", 7], ["RETURN DISTINCT a.name", "Macháček, Svěrák, Trojan, Schneiderová", 4]])}
 ${C('cypher', `// herci ve filmech s nadprůměrným počtem herců
 MATCH (m:MOVIE)
 WITH m, SIZE([q = (m)-[:PLAY]->(:ACTOR) | q]) AS actors
@@ -454,6 +463,7 @@ RETURN REDUCE(res = '', x IN n | res + x.code + ', ');`)}
 
 { t: 'Seznamy, comprehension a užitečné funkce', min: 4, html: `
 <div class="tldr">[x IN seznam WHERE podm | výraz] · pattern comprehension [(a)-->(b) WHERE … | b.x] · slice je [od..do) (horní mez exkluzivní).</div>
+${ARRS('range(1, 5) = [1, 2, 3, 4, 5]  (indexy 0 1 2 3 4)', [["[1..3]", ["1", "2", "3", "4", "5"], [1, 2], null, "od indexu 1 včetně do 3 BEZ → [2, 3]"], ["[..3]", ["1", "2", "3", "4", "5"], [0, 1, 2], null, "[1, 2, 3]"], ["[-1]", ["1", "2", "3", "4", "5"], [4], null, "poslední → 5"], ["[-3..-1]", ["1", "2", "3", "4", "5"], [2, 3], null, "[3, 4]"], ["[i IN … WHERE i % 2 = 0]", ["1", "2", "3", "4", "5"], [1, 3], null, "filtr → [2, 4]; s | i * 10 → [20, 40]"]])}
 ${C('cypher', `m.genres            m["genres"]           // statický vs dynamický přístup k property
 m.genres[0]   m.genres[-1]                  // první / poslední
 range(1, 5)            // [1,2,3,4,5]   (oba konce včetně)
@@ -467,6 +477,7 @@ nodes(p)   relationships(p)   length(p)   size(list)   shortestPath((a)-[*]-(b))
 
 { t: 'Zápis dat (dobré vědět)', min: 2, html: `
 <div class="tldr">CREATE vždy vytvoří; MERGE = najdi-nebo-vytvoř; SET/REMOVE mění properties; DETACH DELETE smaže uzel i s hranami.</div>
+${DOCS('CREATE vs MERGE – pustím stejný příkaz dvakrát', [["CREATE (:ACTOR {name: \"Ivan Trojan\"})\nCREATE (:ACTOR {name: \"Ivan Trojan\"})\n⇒ 2 uzly (duplicita!)", "miss", "CREATE vytvoří vždy"], ["MERGE (:ACTOR {name: \"Ivan Trojan\"})\nMERGE (:ACTOR {name: \"Ivan Trojan\"})\n⇒ 1 uzel", "hit", "MERGE: najdi, a když není, vytvoř"], ["MATCH (m {id: \"kolja\"}) DELETE m\n⇒ chyba, má hrany", "miss", "uzel s hranami nejde smazat"], ["MATCH (m {id: \"kolja\"}) DETACH DELETE m\n⇒ smaže uzel i hrany", "hit", ""]])}
 ${C('cypher', `CREATE (m:MOVIE {id: "kolja", title: "Kolja", year: 1996})
 MATCH (m:MOVIE {id: "kolja"}), (a:ACTOR {name: "Zdenek Sverak"})
 CREATE (m)-[:PLAY]->(a)

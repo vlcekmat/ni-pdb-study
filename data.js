@@ -258,3 +258,34 @@ const AXES = axes => {
   const sel = { 'child': ['B1', 'B2'], 'descendant': ['B1', 'B11', 'B2'], 'parent': ['R'], 'ancestor': ['R'], 'following-sibling': ['C'], 'preceding-sibling': ['A'], 'following': ['C', 'C1'], 'preceding': ['A', 'A1'], 'self': ['já'], 'descendant-or-self': ['já', 'B1', 'B11', 'B2'], 'ancestor-or-self': ['R', 'já'] };
   return `<div class="axes">${axes.map(a => `<div class="ax"><div class="ax-t">${a}::</div>${T.map(([n, d]) => `<div class="ax-n${sel[a].includes(n) ? ' on' : ''}${n === 'já' ? ' me' : ''}" style="margin-left:${d * 14}px">${n}</div>`).join('')}</div>`).join('')}</div>`;
 };
+
+/* ---------- vizualizace pro Cypher ---------- */
+// Graf: nodes [[id, text v kruhu, druh 'movie'|'actor'|'airport', x, y, popisek pod, zvýraznit]], edges [[z, do, popisek, zvýraznit]]
+const GRAPH = (title, nodes, edges, o = {}) => {
+  const N = Object.fromEntries(nodes.map(n => [n[0], n])), r = 24, W = o.w || 600, H = o.h || 260;
+  const anyHl = edges.some(e => e[3]) || nodes.some(n => n[6]);
+  const pair = new Set(edges.map(e => e[0] + '>' + e[1]));
+  const ed = edges.map(([a, b, l, h]) => {
+    const A = N[a], B = N[b]; let dx = B[3] - A[3], dy = B[4] - A[4]; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+    const off = pair.has(b + '>' + a) ? 5 : 0, ox = -dy * off, oy = dx * off;
+    const x1 = A[3] + dx * r + ox, y1 = A[4] + dy * r + oy, x2 = B[3] - dx * (r + 6) + ox, y2 = B[4] - dy * (r + 6) + oy;
+    const lx = (x1 + x2) / 2 + ox * 2.2, ly = (y1 + y2) / 2 + oy * 2.2;
+    return `<g class="ge${h ? ' hl' : anyHl ? ' dim' : ''}"><line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" marker-end="url(#ar${h ? 'h' : ''})"/>${l ? `<text x="${lx.toFixed(1)}" y="${(ly - 3).toFixed(1)}">${esc(l)}</text>` : ''}</g>`;
+  }).join('');
+  const nd = nodes.map(([id, t, k, x, y, cap, h]) => `<g class="gn ${k}${h ? ' hl' : anyHl ? ' dim' : ''}"><circle cx="${x}" cy="${y}" r="${r}"/><text x="${x}" y="${y + 4}">${esc(t)}</text>${cap ? `<text class="cap" x="${x}" y="${y + r + 14}">${esc(cap)}</text>` : ''}</g>`).join('');
+  return `<div class="gvis">${title ? `<div class="calc-t">🕸️ ${title}</div>` : ''}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title || 'graf')}"><defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="arr"/></marker><marker id="arh" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="arrh"/></marker></defs>${ed}${nd}</svg>${o.note ? `<div class="bar-note">${o.note}</div>` : ''}</div>`;
+};
+// Filmový graf z přednášky (filmy → herci)
+const MOVIE_NODES = [['VL', 'Vratné', 'movie', 80, 50, 'Vratné lahve'], ['SA', 'Samot.', 'movie', 230, 50, 'Samotáři'], ['ME', 'Medv.', 'movie', 380, 50, 'Medvídek'], ['ST', 'Štěstí', 'movie', 530, 50, 'Štěstí']].concat([['SV', 'Svěrák', 'actor', 50, 200, 'Z. Svěrák'], ['MA', 'Mach.', 'actor', 170, 200, 'J. Macháček'], ['TR', 'Trojan', 'actor', 300, 200, 'I. Trojan'], ['SC', 'Schn.', 'actor', 430, 200, 'J. Schneiderová'], ['VI', 'Vilh.', 'actor', 555, 200, 'T. Vilhelmová']]);
+const MOVIE_EDGES = [['VL', 'MA'], ['VL', 'SV'], ['SA', 'TR'], ['SA', 'MA'], ['SA', 'SC'], ['ME', 'TR'], ['ME', 'MA']];
+const MGRAPH = (title, hlNodes = [], hlEdges = [], note) => GRAPH(title, MOVIE_NODES.map(n => [...n, hlNodes.includes(n[0])]), MOVIE_EDGES.map(([a, b]) => [a, b, 'PLAY', hlEdges.some(([x, y]) => x === a && y === b)]), { h: 245, note });
+// Graf letišť s cestou (seznam kódů)
+const AGRAPH = (title, path = [], note) => {
+  const hl = new Set(path.slice(1).map((c, i) => path[i] + '>' + c));
+  const N = AIRPORT_GRAPH.nodes, xs = Object.values(N).map(n => n.x), ys = Object.values(N).map(n => n.y);
+  const sx = x => 50 + (x - Math.min(...xs)) / (Math.max(...xs) - Math.min(...xs)) * 500, sy = y => 40 + (y - Math.min(...ys)) / (Math.max(...ys) - Math.min(...ys)) * 200;
+  return GRAPH(title, Object.entries(N).map(([c, n]) => [c, c, 'airport', +sx(n.x).toFixed(0), +sy(n.y).toFixed(0), '', path.includes(c)]), AIRPORT_GRAPH.edges.map(([a, b, p]) => [a, b, hl.has(a + '>' + b) ? String(p) : '', hl.has(a + '>' + b)]), { h: 290, note });
+};
+// Tabulka řešení: rows [[buňky…], stav 'hit'|'miss'|'dup'|'null'|'']
+const TBL = (title, head, rows) => `<div class="tblv">${title ? `<div class="calc-t">${title}</div>` : ''}<table><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(([cells, st]) => `<tr class="${st || ''}">${cells.map(c => `<td>${c === null ? '<i>null</i>' : esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const TBLS = (...parts) => `<div class="tbls">${parts.join('<span class="flow-a">→</span>')}</div>`;
