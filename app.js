@@ -11,7 +11,7 @@ function onSwipe(node, left, right) {
 }
 const KEY = 'ni-pdb-study-v1';
 const S = Object.assign({ xp: 0, done: {}, checks: {}, solved: {}, answers: {}, flash: {}, plan: {}, pos: {}, theme: 'dark', exam: '', mocks: [], quizBest: 0 }, JSON.parse(localStorage.getItem(KEY) || '{}'));
-const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const save = () => { S.updated = Date.now(); localStorage.setItem(KEY, JSON.stringify(S)); if (typeof Sync !== 'undefined') Sync.schedule(); };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -52,6 +52,8 @@ function renderNav() {
   ${link('#/flash', '🃏 Flashcards')}${link('#/quiz', '❓ Quick quiz')}${link('#/mock', '⏱️ Mock exam')}
   <div class="grp">Bring to the exam</div>
   ${link('#/cheat', '📄 Cheat sheet (print)')}
+  <div class="grp">Devices</div>
+  ${link('#/sync', '🔄 Sync progress', null, Sync.on() ? '✓' : '')}
   <div class="grp">Settings</div>
   <a class="nav" href="javascript:void(0)" id="themeBtn"><span class="dot"></span>🌓 Light / dark</a>
   <a class="nav" href="javascript:void(0)" id="focusBtn"><span class="dot"></span>🎯 Focus mode</a>`;
@@ -63,7 +65,7 @@ function renderTop() {
   const pct = S.xp % 100;
   el.innerHTML = `<button class="pill" id="menuBtn" aria-label="Menu">☰</button><div class="xp">⚡ Lv ${level()} <div class="xpbar"><i style="width:${pct}%"></i></div> ${S.xp} XP</div>
    <button class="pill" id="oneThing" title="Overwhelmed? Get one small next step">🎲<span class="hide-m"> Just give me ONE thing</span><span class="show-m"> 1 thing</span></button>
-   <span class="spacer"></span>${examCountdown()}`;
+   <span class="spacer"></span>${examCountdown()}${Sync.on() ? `<a class="pill" href="#/sync" id="syncPill" title="Progress sync" style="text-decoration:none">${Sync.badge()}</a>` : ''}`;
   $('#oneThing').onclick = oneThing;
   $('#menuBtn').onclick = () => document.body.classList.toggle('menu');
 }
@@ -94,6 +96,7 @@ function route() {
   else if (p0 === 'quiz') renderQuiz(v);
   else if (p0 === 'mock') renderMock(v);
   else if (p0 === 'cheat') renderCheat(v);
+  else if (p0 === 'sync') renderSync(v);
   else renderHome(v);
   addCopyButtons(v);
   window.scrollTo(0, 0);
@@ -689,4 +692,94 @@ some|every $x in S satisfies C       if (C) then A else B   (else mandatory)
 
 document.getElementById('scrim').onclick = () => document.body.classList.remove('menu');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+/* ===================== SYNC (private GitHub Gist + manual code) ===================== */
+const SKEY = 'ni-pdb-sync-v1';
+const FILE = 'ni-pdb-progress.json';
+function mergeState(a, b) {            // combine progress from two devices without losing anything
+  const m = Object.assign({}, b, a);
+  const orMap = k => { m[k] = Object.assign({}, b[k] || {}, a[k] || {}); for (const x in b[k] || {}) if (b[k][x]) m[k][x] = b[k][x]; };
+  ['done', 'checks', 'solved', 'plan'].forEach(orMap);
+  m.xp = Math.max(a.xp || 0, b.xp || 0);
+  m.quizBest = Math.max(a.quizBest || 0, b.quizBest || 0);
+  m.flash = Object.assign({}, b.flash || {}); for (const k in a.flash || {}) m.flash[k] = Math.max(a.flash[k], m.flash[k] || 0);
+  const newer = (a.updated || 0) >= (b.updated || 0) ? a : b, older = newer === a ? b : a;
+  m.answers = Object.assign({}, older.answers || {}, newer.answers || {});
+  for (const k in m.answers) if (!m.answers[k]) m.answers[k] = (older.answers || {})[k] || '';
+  const seen = new Set(); m.mocks = [...(a.mocks || []), ...(b.mocks || [])].filter(x => !seen.has(x.date) && seen.add(x.date)).sort((x, y) => new Date(y.date) - new Date(x.date));
+  m.exam = newer.exam || older.exam || '';
+  m.theme = a.theme; m.pos = a.pos; m.mongoCode = a.mongoCode; m.xCode = a.xCode; m.flashTopic = a.flashTopic;   // per-device stuff
+  m.updated = Math.max(a.updated || 0, b.updated || 0);
+  return m;
+}
+function applyState(m) { for (const k of Object.keys(S)) delete S[k]; Object.assign(S, m); localStorage.setItem(KEY, JSON.stringify(S)); }
+var Sync = {
+  cfg: JSON.parse(localStorage.getItem(SKEY) || '{}'),
+  status: 'idle', last: null, err: '', timer: null,
+  on() { return !!(this.cfg.token && this.cfg.gist); },
+  store() { localStorage.setItem(SKEY, JSON.stringify(this.cfg)); },
+  badge() { return this.status === 'busy' ? '🔄' : this.status === 'error' ? '⚠️ sync' : '☁️ ✓'; },
+  async api(path, opts) {
+    const r = await fetch('https://api.github.com' + path, Object.assign({}, opts, { headers: { Authorization: 'Bearer ' + this.cfg.token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' } }));
+    if (!r.ok) throw new Error(r.status === 401 ? 'Token rejected (expired or wrong).' : r.status === 403 || r.status === 404 ? 'Token has no gist permission.' : 'GitHub error ' + r.status);
+    return r.json();
+  },
+  async connect(token) {
+    this.cfg = { token: token.trim() }; this.store();
+    const gists = await this.api('/gists?per_page=100');
+    const g = gists.find(x => x.files && x.files[FILE]);
+    if (g) this.cfg.gist = g.id;
+    else { const c = await this.api('/gists', { method: 'POST', body: JSON.stringify({ description: 'NI-PDB study progress (synced by the study app)', public: false, files: { [FILE]: { content: JSON.stringify(S) } } }) }); this.cfg.gist = c.id; }
+    this.store(); await this.now();
+  },
+  disconnect() { this.cfg = {}; this.store(); this.status = 'idle'; },
+  schedule() { if (!this.on()) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.now(), 8000); },
+  async now() {
+    if (!this.on() || this.running) return; this.running = true; this.status = 'busy'; this.paint();
+    try {
+      const g = await this.api('/gists/' + this.cfg.gist);
+      const f = g.files[FILE]; let remote = {};
+      if (f) remote = JSON.parse(f.truncated ? await (await fetch(f.raw_url)).text() : f.content || '{}');
+      const merged = mergeState(JSON.parse(JSON.stringify(S)), remote);
+      const changedLocal = JSON.stringify(merged) !== JSON.stringify(S);
+      applyState(merged);
+      if (JSON.stringify(merged) !== JSON.stringify(remote)) await this.api('/gists/' + this.cfg.gist, { method: 'PATCH', body: JSON.stringify({ files: { [FILE]: { content: JSON.stringify(merged) } } }) });
+      this.status = 'ok'; this.err = ''; this.last = new Date();
+      if (changedLocal && !document.querySelector('textarea:focus, input:focus')) route();
+    } catch (e) { this.status = 'error'; this.err = e.message; }
+    this.running = false; this.paint();
+  },
+  paint() { const p = document.getElementById('syncPill'); if (p) p.textContent = this.badge(); const s = document.getElementById('syncState'); if (s) s.innerHTML = syncStateHTML(); }
+};
+function syncStateHTML() {
+  if (!Sync.on()) return '<span class="muted">Not connected on this device.</span>';
+  return Sync.status === 'error' ? `<span style="color:var(--bad)">⚠️ ${esc(Sync.err)}</span>` : Sync.status === 'busy' ? '🔄 Syncing…' : `✅ Connected${Sync.last ? ' · last sync ' + Sync.last.toLocaleTimeString() : ''}`;
+}
+function renderSync(v) {
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  v.innerHTML = `<h1 class="page">🔄 Sync progress</h1><div class="page-sub">Keep laptop and phone in step. Progress is merged, never overwritten: anything finished on either device stays finished.</div>
+  <div class="card"><h3 style="margin-top:0">☁️ Automatic sync via your GitHub (recommended)</h3>
+   <p>Progress is stored in a <b>private (secret) Gist</b> in your own GitHub account. No other server involved. Syncs automatically a few seconds after each change and when you open the app.</p>
+   <p id="syncState">${syncStateHTML()}</p>
+   ${Sync.on() ? `<div class="row"><button class="btn" id="snow">Sync now</button><button class="btn ghost" id="soff">Disconnect this device</button></div>` : `
+   <ol><li>Open <a href="https://github.com/settings/tokens/new?scopes=gist&description=NI-PDB%20study%20sync" target="_blank" rel="noopener">GitHub → new token (classic)</a>. The <b>gist</b> scope is pre-selected; that's the only one needed. Pick an expiry after your exam, then <b>Generate token</b>.</li>
+   <li>Copy the token and paste it here. Do the same on your other device (same token is fine).</li></ol>
+   <div class="row"><input type="password" id="stok" placeholder="ghp_…" autocomplete="off" style="flex:1;min-width:200px"><button class="btn" id="scon">Connect</button></div>
+   <p class="muted" style="font-size:.85rem">The token is only saved in this browser and only sent to api.github.com. It can only touch gists. You can revoke it any time in GitHub settings.</p>`}
+  </div>
+  <div class="card"><h3 style="margin-top:0">📋 Manual: sync code (no account needed)</h3>
+   <p>Copy this code on one device, paste it on the other and press <b>Merge</b>.</p>
+   <textarea id="mycode" readonly style="min-height:70px">${code}</textarea>
+   <div class="row" style="margin-top:6px"><button class="btn ghost small" id="ccopy">📋 Copy my code</button>${navigator.share ? '<button class="btn ghost small" id="cshare">📤 Share…</button>' : ''}</div>
+   <textarea id="incode" placeholder="Paste a code from your other device…" style="min-height:70px;margin-top:12px"></textarea>
+   <div class="row" style="margin-top:6px"><button class="btn small" id="cmerge">Merge into this device</button></div>
+  </div>`;
+  if (Sync.on()) { $('#snow').onclick = () => Sync.now(); $('#soff').onclick = () => { Sync.disconnect(); route(); }; }
+  else $('#scon').onclick = async () => { const t = $('#stok').value; if (!t.trim()) return; $('#syncState').innerHTML = '🔄 Connecting…'; try { await Sync.connect(t); toast('☁️ Connected – progress synced'); route(); } catch (e) { Sync.disconnect(); $('#syncState').innerHTML = `<span style="color:var(--bad)">⚠️ ${esc(e.message)}</span>`; } };
+  $('#ccopy').onclick = () => { navigator.clipboard.writeText(code); toast('Copied'); };
+  if ($('#cshare')) $('#cshare').onclick = () => navigator.share({ title: 'NI-PDB progress', text: code }).catch(() => {});
+  $('#cmerge').onclick = () => { try { const other = JSON.parse(decodeURIComponent(escape(atob($('#incode').value.trim())))); applyState(mergeState(JSON.parse(JSON.stringify(S)), other)); save(); toast('✅ Merged'); route(); } catch (e) { toast('⚠️ That code is not valid'); } };
+}
+if (Sync.on()) Sync.now();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Sync.now(); else if (Sync.timer) { clearTimeout(Sync.timer); Sync.now(); } });
+
 route();
