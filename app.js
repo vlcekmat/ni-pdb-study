@@ -54,6 +54,7 @@ function renderNav() {
   ${link('#/cheat', '📄 Tahák (tisk)')}
   <div class="grp">Zařízení</div>
   ${link('#/sync', '🔄 Synchronizace', null, Sync.on() ? '✓' : '')}
+  ${inClaude() ? '' : '<a class="nav" href="https://claude.ai/artifact/Dg7mVDnaE5aHKLTCKKgZX8" target="_blank" rel="noopener"><span class="dot"></span>🤖 Verze s AI (Claude)</a>'}
   <div class="grp">Nastavení</div>
   <a class="nav" href="javascript:void(0)" id="themeBtn"><span class="dot"></span>🌓 Světlý / tmavý</a>
   <a class="nav" href="javascript:void(0)" id="focusBtn"><span class="dot"></span>🎯 Režim soustředění</a>`;
@@ -65,8 +66,10 @@ function renderTop() {
   const pct = S.xp % 100;
   el.innerHTML = `<button class="pill" id="menuBtn" aria-label="Menu">☰</button><div class="xp">⚡ Lv ${level()} <div class="xpbar"><i style="width:${pct}%"></i></div> ${S.xp} XP</div>
    <button class="pill" id="oneThing" title="Zahlcený/á? Dej mi jeden malý krok">🎲<span class="hide-m"> Dej mi JEDNU věc</span><span class="show-m"> 1 věc</span></button>
+   <button class="pill ai-only" id="aiBtn" title="Zeptej se Claude na cokoli z obrazovky">🤖<span class="hide-m"> Zeptej se AI</span></button>
    <span class="spacer"></span>${examCountdown()}${Sync.on() ? `<a class="pill" href="#/sync" id="syncPill" title="Synchronizace postupu" style="text-decoration:none">${Sync.badge()}</a>` : ''}`;
   $('#oneThing').onclick = oneThing;
+  $('#aiBtn').onclick = () => aiOpen(true);
   $('#menuBtn').onclick = () => document.body.classList.toggle('menu');
 }
 function examCountdown() {
@@ -170,6 +173,7 @@ function renderLearn(el, t) {
        ${c.check ? `<div class="check"><b>⚡ Rychlá kontrola:</b> ${c.check.q}<div id="opts">${c.check.opts.map((o, j) => `<button class="opt" data-j="${j}">${esc(o)}</button>`).join('')}</div><div class="why" id="why"></div></div>` : ''}
        <div class="row navrow" style="margin-top:18px">
          <button class="btn ghost" id="prev" ${i === 0 ? 'disabled' : ''}>← Zpět</button>
+         <button class="btn ghost ai-only" id="aiExplain">🤖 Vysvětli jinak</button>
          <span class="spacer"></span>
          <button class="btn" id="next" style="background:${TOPICS[t].color}">${S.done[key] ? 'Další →' : '✓ Rozumím, další →'}</button>
        </div>
@@ -180,6 +184,7 @@ function renderLearn(el, t) {
     $$('.stepper button', el).forEach(b => b.onclick = () => { i = +b.dataset.j; draw(); });
     $('#prev').onclick = () => { if (i > 0) { i--; draw(); } };
     $('#next').onclick = next;
+    $('#aiExplain').onclick = () => aiAsk('Tuhle kartičku úplně nechápu. Vysvětli mi ji jinak a jednodušeji, s jedním malým příkladem.');
     if (c.check) $$('#opts .opt', el).forEach(b => b.onclick = () => {
       const j = +b.dataset.j, ok = j === c.check.a;
       $$('#opts .opt', el).forEach(x => x.classList.remove('wrong'));
@@ -263,6 +268,7 @@ function renderPractice(el, t) {
          ${runnable ? `<button class="btn small run" data-i="${i}">▶ Spustit moji odpověď</button>` : ''}
          ${p.hint ? `<button class="btn ghost small hint" data-i="${i}">💡 Nápověda</button>` : ''}
          <button class="btn ghost small show" data-i="${i}">👀 Ukázat řešení</button>
+         <button class="btn ghost small ai-only aichk" data-i="${i}">🤖 Zkontroluj s AI</button>
        </div>
        <div class="out" id="out-${i}" style="display:none"></div>
        <div class="tip" id="hint-${i}" style="display:none">${p.hint || ''}</div>
@@ -283,6 +289,11 @@ function renderPractice(el, t) {
   $$('.hint', el).forEach(b => b.onclick = () => { const h = $('#hint-' + b.dataset.i); h.style.display = h.style.display === 'none' ? 'block' : 'none'; });
   $$('.show', el).forEach(b => b.onclick = () => $('#sol-' + b.dataset.i).classList.toggle('show'));
   $$('.got', el).forEach(b => b.onclick = () => { const i = +b.dataset.i, k = t + ':' + i; if (!S.solved[k]) { S.solved[k] = true; addXP(15, '✍️'); } const d = $('#task-' + i); d.classList.add('solved'); d.querySelector('.num').textContent = '✓'; d.open = false; const n = $('#task-' + (i + 1)); if (n) { n.open = true; n.scrollIntoView({ behavior: 'smooth', block: 'center' }); } renderNav(); if (PRACTICE[t].every((_, j) => S.solved[t + ':' + j])) confetti(40); });
+  $$('.aichk', el).forEach(b => b.onclick = () => {
+    const i = +b.dataset.i, p = P[i], ans = (S.answers[t + ':' + i] || '').trim();
+    const ctx = `Příklad (${TOPICS[t].name}): ${htmlText(p.q)}\n\nVzorové řešení (celé ho studentovi neukazuj, pokud o něj výslovně nežádá):\n${htmlText(p.sol)}\n\nOdpověď studenta:\n${ans || '(zatím nic nenapsal/a)'}`;
+    aiAsk(ans ? 'Zkontroluj moji odpověď.' : 'Nevím, jak začít. Dej mi nápovědu, ne celé řešení.', ctx);
+  });
   $$('.nope', el).forEach(b => b.onclick = () => { toast('🔁 V pohodě. Projdi si řešení a zkus to zítra znovu.'); });
   if (t === 'sql') renderGenerator($('#gen'));
 }
@@ -691,6 +702,77 @@ some|every $x in S satisfies C       if (C) then A else B   (else povinné)
 })();
 
 document.getElementById('scrim').onclick = () => document.body.classList.remove('menu');
+/* ===================== AI (jen ve verzi na claude.ai – capability "sample") ===================== */
+var AI = { fn: null, msgs: [], busy: null, lastCtx: '' };
+const AI_RULES = `Jsi trpělivý tutor pro zápočtovou písemku z NI-PDB (FIT ČVUT). Témata: odhad ceny SQL dotazů a prováděcích plánů (v I/O operacích se stránkami), MongoDB (MQL: find, projekce, update, aggregate), Neo4j Cypher, XPath/XQuery.
+Pravidla:
+- Odpovídej česky. Odborné termíny, které se v češtině běžně říkají anglicky (index, join, query, projection, pipeline, node, predicate, FLWOR…), nech anglicky.
+- Student má ADHD: začni jednou větou s jádrem odpovědi, pak nejvýš 5 krátkých odrážek. Žádné dlouhé úvody. Když je téma velké, nabídni pokračování místo zahlcení.
+- Kód dávej do bloků se třemi zpětnými apostrofy. Písemka se píše na papír a syntaktické chyby moc nevadí – hodnoť hlavně konstrukce a princip.
+- Konvence předmětu: b_R = ⌊BLOCKSIZE/ROWAVG⌋, p_R = ⌈n/b_R⌉, I = ⌈log n / log f_I⌉; rovnost přes unikátní index (heap) I+1, IOT I; rozsah neclusterovaný I + k/b_I + k, cluster I + k/b_I + k/b_R; nested loops p_R + ⌈p_R/(M−2)⌉·p_S (menší relace vně); externí řazení: průchody 1+⌈log_{M−1}⌈p/M⌉⌉, cena 2·průchody·p; merge join ≈ 3(p_R+p_S).
+- Pozor na chyby v poznámkách: $pop: 1 odebere POSLEDNÍ prvek; v Cypheru je funkce range(), ne ranges(); „max. k přestupů" = *1..(k+1).
+- Při kontrole odpovědi: nejdřív co je dobře, pak co je špatně a proč, nakonec jedna konkrétní rada. Buď laskavý a povzbuzující.`;
+function inClaude() { try { return !!(window.claude && typeof window.claude.use === 'function'); } catch (e) { return false; } }
+function htmlText(h) { const d = document.createElement('div'); d.innerHTML = h; $$('.copy', d).forEach(x => x.remove()); return d.textContent.trim(); }
+function aiScreen() { const v = $('#view'); return v ? v.innerText.replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000) : ''; }
+function aiMd(src) {
+  return src.split(/(```[\s\S]*?(?:```|$))/).map(part => {
+    if (part.startsWith('```')) return '<pre class="code">' + esc(part.replace(/^```[^\n]*\n?/, '').replace(/```$/, '').replace(/\n$/, '')) + '</pre>';
+    return esc(part).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/^#{1,4} +(.*)$/gm, '<b>$1</b>');
+  }).join('');
+}
+function aiPanel() {
+  let p = $('#ai'); if (p) return p;
+  p = document.createElement('div'); p.id = 'ai'; p.className = 'noprint'; p.hidden = true;
+  p.innerHTML = `<div class="aihead"><b>🤖 Zeptej se AI</b><span class="spacer"></span>
+    <button class="btn ghost small" id="aiclear">Nový rozhovor</button><button class="btn ghost small" id="aiclose" aria-label="Zavřít">✕</button></div>
+   <div id="ailog"></div>
+   <div class="aichips">${['Vysvětli mi to jednoduše', 'Dej mi podobný příklad na procvičení', 'Na co si u tohohle dát pozor v písemce?'].map(q => `<button class="chip">${q}</button>`).join('')}</div>
+   <form id="aiform"><textarea id="aiq" rows="2" placeholder="Na co se chceš zeptat? (Enter odešle)"></textarea><button class="btn" id="aisend">Poslat</button></form>`;
+  document.body.appendChild(p);
+  $('#aiclose').onclick = () => { p.hidden = true; };
+  $('#aiclear').onclick = () => { if (AI.busy) AI.busy.abort(); AI.msgs = []; AI.lastCtx = ''; aiDraw(); };
+  $$('.aichips .chip', p).forEach(c => c.onclick = () => aiAsk(c.textContent));
+  $('#aiform').onsubmit = e => { e.preventDefault(); if (AI.busy) { AI.busy.abort(); return; } const q = $('#aiq').value.trim(); if (q) { $('#aiq').value = ''; aiAsk(q); } };
+  $('#aiq').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#aiform').requestSubmit(); } };
+  return p;
+}
+function aiOpen(focus) { const p = aiPanel(); p.hidden = false; aiDraw(); if (focus && !isTouch) $('#aiq').focus(); }
+function aiDraw() {
+  const log = $('#ailog'); if (!log) return;
+  log.innerHTML = AI.msgs.length ? AI.msgs.map(m => `<div class="aimsg ${m.role === 'user' ? 'me' : 'bot'}${m.err ? ' err' : ''}">${m.role === 'user' ? esc(m.shown) : m.content ? aiMd(m.content) : '<span class="muted">Přemýšlím…</span>'}</div>`).join('')
+    : '<p class="muted" style="margin:4px 2px">Zeptej se na cokoli z písemky. AI vidí obsah stránky, na které právě jsi. Odpovídá přes tvůj Claude účet.</p>';
+  log.scrollTop = log.scrollHeight;
+  $('#aisend').textContent = AI.busy ? '⏹ Stop' : 'Poslat';
+}
+async function aiAsk(q, ctx) {
+  if (!AI.fn) return;
+  aiOpen(); if (AI.busy) return;
+  ctx = ctx || aiScreen();
+  const withCtx = ctx && ctx !== AI.lastCtx; AI.lastCtx = ctx;
+  const first = !AI.msgs.some(m => !m.skip);
+  const user = { role: 'user', shown: q, content: (first ? AI_RULES + '\n\n' : '') + (withCtx ? 'Kontext (co student právě vidí v aplikaci):\n"""\n' + ctx + '\n"""\n\n' : '') + 'Otázka studenta: ' + q };
+  const bot = { role: 'assistant', content: '' };
+  AI.msgs.push(user, bot);
+  const ac = new AbortController(); AI.busy = ac; aiDraw();
+  const input = AI.msgs.filter(m => !m.skip && m !== bot).map(m => ({ role: m.role, content: m.content }));
+  try {
+    const r = await AI.fn(input, { signal: ac.signal, cache: false, onText: ({ text }) => { bot.content = text; const last = $('#ailog .aimsg:last-child'); if (last) { last.innerHTML = aiMd(text); $('#ailog').scrollTop = 1e9; } } });
+    bot.content = (r.text || bot.content) + (r.truncated ? '\n…(odpověď zkrácena)' : '');
+  } catch (e) {
+    const partial = (e && e.text) || bot.content;
+    if (e && e.code === 'not_granted') { document.body.classList.remove('has-ai'); AI.fn = null; }
+    const why = ac.signal.aborted ? '⏹ Zastaveno.' : e && e.code === 'not_granted' ? '⚠️ Přístup ke Claude nebyl povolen.' : e && e.code === 'rate_limited' ? '⚠️ Moc dotazů najednou – chvilku počkej a zkus to znovu.' : '⚠️ ' + ((e && e.message) || 'Něco se pokazilo.');
+    if (partial.trim()) bot.content = partial + '\n\n' + why; else { bot.content = why; bot.err = user.skip = bot.skip = true; if (withCtx) AI.lastCtx = ''; }
+  }
+  AI.busy = null; aiDraw();
+}
+(function aiInit() {
+  let c; try { c = window.claude; } catch (e) { return; }
+  if (!c || typeof c.use !== 'function') return;
+  c.use('sample').then(fn => { if (fn) { AI.fn = fn; document.body.classList.add('has-ai'); } }).catch(() => {});
+})();
+
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 /* ===================== SYNC (private GitHub Gist + manual code) ===================== */
 const SKEY = 'ni-pdb-sync-v1';
@@ -757,7 +839,8 @@ function syncStateHTML() {
 function renderSync(v) {
   const code = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
   v.innerHTML = `<h1 class="page">🔄 Synchronizace postupu</h1><div class="page-sub">Notebook a mobil budou mít stejný postup. Postup se slučuje, nikdy nepřepisuje: co dokončíš na jednom zařízení, zůstane hotové.</div>
-  <div class="card"><h3 style="margin-top:0">☁️ Automatická synchronizace přes tvůj GitHub (doporučeno)</h3>
+  ${inClaude() ? '<div class="tip">Ve verzi na claude.ai stránka nesmí volat jiné servery, takže automatická synchronizace přes GitHub tu nefunguje. Postup sem přeneseš <b>ručním kódem</b> níže (z GitHub verze → sem a zpět).</div>' : ''}
+  <div class="card" ${inClaude() ? 'style="display:none"' : ''}><h3 style="margin-top:0">☁️ Automatická synchronizace přes tvůj GitHub (doporučeno)</h3>
    <p>Postup se ukládá do <b>soukromého (secret) Gistu</b> na tvém vlastním GitHub účtu. Žádný jiný server. Synchronizuje se automaticky pár sekund po každé změně a při otevření aplikace.</p>
    <p id="syncState">${syncStateHTML()}</p>
    ${Sync.on() ? `<div class="row"><button class="btn" id="snow">Synchronizovat teď</button><button class="btn ghost" id="soff">Odpojit toto zařízení</button></div>` : `
