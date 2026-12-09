@@ -1,5 +1,5 @@
 /* Offline cache: stale-while-revalidate, same-origin only (GitHub API calls are never cached). */
-const CACHE = 'pdb-study-v9';
+const CACHE = 'pdb-study-v10';
 const FILES = ['./', 'index.html', 'app.js', 'data.js', 'content.js', 'mongo.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

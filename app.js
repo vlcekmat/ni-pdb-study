@@ -753,12 +753,14 @@ function aiOpen(focus) { const p = aiPanel(); p.hidden = false; aiDraw(); if (fo
 function aiDraw() {
   const log = $('#ailog'); if (!log) return;
   log.innerHTML = AI.msgs.length ? AI.msgs.map(m => `<div class="aimsg ${m.role === 'user' ? 'me' : 'bot'}${m.err ? ' err' : ''}">${m.role === 'user' ? esc(m.shown) : m.content ? aiMd(m.content) : '<span class="muted">Přemýšlím…</span>'}</div>`).join('')
-    : '<p class="muted" style="margin:4px 2px">Zeptej se na cokoli z písemky. AI vidí obsah stránky, na které právě jsi. Odpovídá přes tvůj Claude účet.</p>';
+    : '<p class="muted" style="margin:4px 2px">Zeptej se na cokoli z písemky. AI vidí obsah stránky, na které právě jsi. ' + (inClaude() ? 'Odpovídá přes tvůj Claude účet.' : aiKey() ? 'Odpovídá přes tvůj API klíč (' + esc(aiModelName()) + '). <a href="#" id="aiset">Nastavení</a>' : 'Napiš otázku – nabídnu ti, jak ji poslat.') + '</p>';
+  const set = $('#aiset'); if (set) set.onclick = e => { e.preventDefault(); aiSetup(); };
   log.scrollTop = log.scrollHeight;
   $('#aisend').textContent = AI.busy ? '⏹ Stop' : 'Poslat';
 }
 async function aiAsk(q, ctx) {
-  if (!AI.fn) return;
+  if (!AI.fn && !inClaude() && aiKey()) AI.fn = apiSample;
+  if (!AI.fn) { if (inClaude()) return; aiOpen(); aiSetup(q, ctx); return; }
   aiOpen(); if (AI.busy) return;
   ctx = ctx || aiScreen();
   const withCtx = ctx && ctx !== AI.lastCtx; AI.lastCtx = ctx;
@@ -781,10 +783,75 @@ async function aiAsk(q, ctx) {
 }
 (function aiInit() {
   let c; try { c = window.claude; } catch (e) { return; }
-  if (!c || typeof c.use !== 'function') return;
+  if (!c || typeof c.use !== 'function') { document.body.classList.add('has-ai'); if (aiKey()) AI.fn = apiSample; return; }
   c.use('sample').then(fn => { if (fn) { AI.fn = fn; document.body.classList.add('has-ai'); } }).catch(() => {});
   const sc = document.createElement('script'); sc.src = 'knowledge.js'; document.head.appendChild(sc);   // výtahy z přednášek – jen ve verzi na claude.ai
 })();
+
+/* --- AI mimo claude.ai: vlastní API klíč (zůstává jen v tomhle prohlížeči) nebo předání do claude.ai --- */
+const AI_MODELS = { 'claude-opus-5-5': 'Claude Opus 5.5 (nejchytřejší)', 'claude-sonnet-5-5': 'Claude Sonnet 5.5 (levnější)', 'claude-haiku-5-5': 'Claude Haiku 5.5 (nejlevnější, nejrychlejší)' };
+function aiKey() { try { return localStorage.getItem('pdb-ai-key') || ''; } catch (e) { return ''; } }
+function aiModel() { try { const m = localStorage.getItem('pdb-ai-model'); return AI_MODELS[m] ? m : 'claude-opus-5-5'; } catch (e) { return 'claude-opus-5-5'; } }
+function aiModelName() { return AI_MODELS[aiModel()].replace(/ \(.*/, ''); }
+function aiPrompt(q, ctx) {
+  ctx = ctx || aiScreen();
+  return AI_RULES + '\n\nKontext (co student právě vidí ve studijní aplikaci):\n"""\n' + ctx + '\n"""\n\nOtázka studenta: ' + q;
+}
+async function aiHandoff(q, ctx) {
+  const prompt = aiPrompt(q, ctx);
+  try { await navigator.clipboard.writeText(prompt); toast('📋 Otázka i s kontextem zkopírovaná'); } catch (e) { }
+  window.open('https://claude.ai/new?q=' + encodeURIComponent(prompt.length > 6000 ? prompt.slice(0, 6000) + '…' : prompt), '_blank', 'noopener');
+}
+function aiSetup(q, ctx) {
+  const log = $('#ailog'); if (!log) return;
+  const has = !!aiKey();
+  log.innerHTML = `<div class="aisetup">
+   ${q ? `<p><b>Otázka:</b> ${esc(q)}</p>` : ''}
+   <h4>① Zdarma přes claude.ai</h4>
+   <p class="muted">Otevře nový chat na claude.ai s otázkou a obsahem obrazovky (a zkopíruje je i do schránky). Platí se tvým běžným Claude předplatným.</p>
+   <button class="btn" id="aiho" ${q ? '' : 'disabled'}>🔗 Zeptat se v claude.ai</button>
+   <h4>② Přímo tady přes vlastní API klíč</h4>
+   <p class="muted">Odpovědi se zobrazí rovnou v aplikaci. Klíč z <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Claude Console</a> se uloží <b>jen v tomhle prohlížeči</b> (nesynchronizuje se, nikam jinam se neposílá). API se platí zvlášť podle spotřeby, ne z předplatného claude.ai.</p>
+   <input type="password" id="aikey" placeholder="${has ? '•••••••• (uložený klíč)' : 'sk-ant-…'}" autocomplete="off">
+   <select id="aimodel">${Object.entries(AI_MODELS).map(([k, v]) => `<option value="${k}" ${k === aiModel() ? 'selected' : ''}>${v}</option>`).join('')}</select>
+   <div class="row"><button class="btn" id="aisave">💾 Uložit${q ? ' a zeptat se' : ''}</button>${has ? '<button class="btn ghost" id="aidel">🗑️ Smazat klíč</button>' : ''}</div>
+  </div>`;
+  $('#aiho').onclick = () => aiHandoff(q, ctx);
+  $('#aisave').onclick = () => {
+    const k = $('#aikey').value.trim();
+    if (k) localStorage.setItem('pdb-ai-key', k);
+    localStorage.setItem('pdb-ai-model', $('#aimodel').value);
+    if (!aiKey()) { toast('Vlož API klíč'); return; }
+    AI.fn = apiSample; toast('✅ Uloženo');
+    if (q) aiAsk(q, ctx); else aiDraw();
+  };
+  if (has) $('#aidel').onclick = () => { localStorage.removeItem('pdb-ai-key'); AI.fn = null; toast('Klíč smazán'); aiSetup(q, ctx); };
+}
+let _sdk;
+async function apiSample(input, { signal, onText }) {
+  if (!_sdk) _sdk = import('https://esm.sh/@anthropic-ai/sdk@1.19.0');
+  const { default: Anthropic } = await _sdk;
+  const client = new Anthropic({ apiKey: aiKey(), dangerouslyAllowBrowser: true });   // klíč patří uživateli a zůstává v jeho prohlížeči
+  const model = aiModel(), opus = model === 'claude-opus-5-5', sonnet = model === 'claude-sonnet-5-5';
+  const params = { model, max_tokens: 16000, output_config: { effort: 'low' },
+    system: AI_RULES, messages: input.map(m => ({ role: m.role, content: m.role === 'user' ? m.content.replace(AI_RULES, '').trim() : m.content })) };
+  if (opus || sonnet) { params.betas = ['server-side-fallback-2026-07-01']; params.fallbacks = 'default'; }
+  let text = '';
+  try {
+    const stream = client.beta.messages.stream(params, { signal });
+    stream.on('text', d => { text += d; onText({ text }); });
+    const msg = await stream.finalMessage();
+    if (msg.stop_reason === 'refusal') throw Object.assign(new Error('Model odmítl odpovědět – zkus otázku přeformulovat.'), { text });
+    return { text, truncated: msg.stop_reason === 'max_tokens' };
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) throw Object.assign(new Error('Neplatný API klíč – zkontroluj ho v nastavení (odkaz pod chatem).'), { text });
+    if (e instanceof Anthropic.PermissionDeniedError) throw Object.assign(new Error('Klíč nemá přístup k modelu ' + aiModelName() + '.'), { text });
+    if (e instanceof Anthropic.RateLimitError) throw Object.assign(new Error('Moc dotazů najednou nebo došel kredit – chvilku počkej.'), { text, code: 'rate_limited' });
+    if (e instanceof Anthropic.APIError && /credit|billing/i.test(e.message)) throw Object.assign(new Error('Na API účtu došel kredit.'), { text });
+    if (e && !e.text) e.text = text;
+    throw e;
+  }
+}
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 /* ===================== SYNC (private GitHub Gist + manual code) ===================== */
