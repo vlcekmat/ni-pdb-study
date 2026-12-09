@@ -1023,3 +1023,110 @@ function glossify(root) {
   let q = false;
   new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; glossify($("#view")); }); }).observe($("#main") || document.body, { childList: true, subtree: true });
 })();
+
+/* --- Slovníček pro MongoDB, Cypher a XPath (platí na stránce daného tématu; na kartičkách/kvízu všechny kromě klíčových slov Cypheru) --- */
+const TERMS = {
+  mongo: {
+    '$eq': 'rovná se (stejné jako { pole: hodnota })', '$ne': 'nerovná se – vrátí i dokumenty, kde pole chybí', '$gt': 'větší než', '$gte': 'větší nebo rovno', '$lt': 'menší než', '$lte': 'menší nebo rovno',
+    '$in': 'hodnota je KTERÁKOLI ze seznamu', '$nin': 'hodnota není žádná ze seznamu (vrátí i dokumenty bez pole)',
+    '$and': 'všechny podmínky musí platit (víc polí v jednom objektu = AND automaticky)', '$or': 'aspoň jedna podmínka platí', '$nor': 'žádná z podmínek neplatí', '$not': 'negace operátoru – vrátí i dokumenty, kde pole chybí',
+    '$exists': 'pole v dokumentu existuje (true) / chybí (false)', '$type': 'pole má daný BSON typ', '$regex': 'shoda s regulárním výrazem',
+    '$all': 'pole obsahuje VŠECHNY uvedené hodnoty (na pořadí nezáleží)', '$size': 'pole má přesně tolik prvků (nejde > ani <)', '$elemMatch': 'JEDEN prvek pole splní všechny podmínky naráz; v projekci vrátí první vyhovující prvek',
+    '$slice': 'projekce části pole: n = prvních n, −n = posledních n, [skip, n]',
+    '$set': 'nastaví hodnotu pole (vytvoří ho, když není)', '$unset': 'odstraní pole', '$inc': 'přičte číslo', '$mul': 'vynásobí', '$rename': 'přejmenuje pole',
+    '$push': 'přidá prvek na konec pole (i duplicitu)', '$addToSet': 'přidá prvek, jen když v poli ještě není', '$each': 'přidej víc prvků naráz (s $push / $addToSet)',
+    '$pop': '1 odebere POSLEDNÍ prvek, −1 první', '$pull': 'odebere všechny prvky splňující podmínku',
+    '$expr': 'umožní v dotazu výrazy z agregace – porovnat dvě pole téhož dokumentu; pole se píše "$jméno"',
+    '$match': 'agregace: filtr dokumentů (jako find)', '$group': 'agregace: seskupí podle _id a spočítá akumulátory ($sum, $avg…)', '$project': 'agregace: vyber / dopočítej pole', '$addFields': 'agregace: přidá pole, ostatní nechá',
+    '$sort': 'seřaď: 1 vzestupně, −1 sestupně', '$limit': 'vezmi jen prvních n', '$skip': 'přeskoč prvních n', '$count': 'spočítá dokumenty',
+    '$unwind': 'rozbalí pole: z 1 dokumentu s n prvky udělá n dokumentů', '$lookup': 'left outer join s jinou kolekcí – výsledek je vždy POLE',
+    '$sum': 'akumulátor součtu ({$sum: 1} = počet)', '$avg': 'průměr', '$min': 'minimum', '$max': 'maximum', '$first': 'první hodnota ve skupině', '$last': 'poslední hodnota ve skupině',
+    '$month': 'měsíc z data (1–12)', '$year': 'rok z data',
+    '_id': 'povinný unikátní identifikátor dokumentu; v projekci se vrací, dokud nenapíšeš _id: 0; v $group = klíč skupiny',
+    'upsert': 'update, který dokument vytvoří, když žádný nevyhovuje', 'insertOne': 'vloží 1 dokument', 'insertMany': 'vloží pole dokumentů',
+    'updateOne': 'upraví PRVNÍ vyhovující dokument', 'updateMany': 'upraví všechny vyhovující', 'deleteOne': 'smaže první vyhovující', 'deleteMany': 'smaže všechny vyhovující', 'replaceOne': 'nahradí celý dokument (kromě _id)',
+    'find': 'dotaz: find(query, projection) – vrací kurzor', 'aggregate': 'pipeline: pole fází, dokumenty jimi tečou postupně', 'countDocuments': 'počet dokumentů vyhovujících dotazu',
+    'embedding': 'vnořená data přímo v dokumentu (1 čtení, ale duplicity)',
+  },
+  cypher: {
+    'OPTIONAL': 'OPTIONAL MATCH = left outer join: když pattern nesedí, proměnné budou null',
+    'MATCH': 'najdi všechny výskyty patternu v grafu', 'WHERE': 'podmínka na nalezené výsledky (nebo pattern)', 'RETURN': 'co vrátit; neagregované sloupce jsou klíče seskupení',
+    'WITH': 'jako RETURN uprostřed dotazu – pustí dál jen vyjmenované proměnné, umí agregovat a filtrovat (HAVING)',
+    'DISTINCT': 'odstraní duplicitní řádky', 'ORDER': 'ORDER BY – řazení (ASC / DESC)', 'SKIP': 'přeskoč n řádků', 'LIMIT': 'vezmi n řádků',
+    'COLLECT': 'agregace do seznamu', 'COUNT': 'počet (COUNT(*) řádků, COUNT(x) ne-null hodnot)', 'AVG': 'průměr', 'SUM': 'součet', 'MIN': 'minimum', 'MAX': 'maximum',
+    'UNWIND': 'rozbalí seznam na řádky', 'CREATE': 'vždy vytvoří nový uzel / hranu', 'MERGE': 'najdi celý pattern, a když není, vytvoř ho', 'SET': 'nastaví property nebo label', 'REMOVE': 'odebere property nebo label',
+    'DETACH': 'DETACH DELETE – smaže uzel i s jeho hranami', 'DELETE': 'smaže uzel/hranu (uzel s hranami nejde bez DETACH)',
+    'EXISTS': 'EXISTS { pattern } – existuje aspoň jedno napojení', 'SIZE': 'délka seznamu / řetězce', 'ALL': 'ALL(x IN seznam WHERE …) – platí pro všechny', 'ANY': 'platí aspoň pro jeden', 'NONE': 'neplatí pro žádný', 'SINGLE': 'platí právě pro jeden',
+    'STARTS': 'STARTS WITH – řetězec začíná', 'ENDS': 'ENDS WITH – řetězec končí', 'CONTAINS': 'řetězec obsahuje', 'IN': 'prvek je v seznamu (seznam může být i property)',
+    'IS': 'IS NULL / IS NOT NULL – test na chybějící hodnotu (= null nefunguje)',
+    'range': 'range(od, do, krok) – seznam čísel VČETNĚ horní meze', 'labels': 'seznam labelů uzlu', 'type': 'typ hrany', 'nodes': 'uzly na cestě', 'relationships': 'hrany na cestě', 'length': 'počet hran cesty',
+    'shortestPath': 'nejkratší cesta (podle počtu hran)', 'coalesce': 'první ne-null hodnota',
+  },
+  xml: {
+    'child': 'osa: přímí potomci (výchozí, když osu nenapíšeš)', 'descendant': 'osa: všichni potomci v podstromu', 'descendant-or-self': 'osa: já + všichni potomci (// je zkratka)',
+    'parent': 'osa: rodič (zkratka ..)', 'ancestor': 'osa: všichni předci až ke kořeni', 'ancestor-or-self': 'osa: já + předci',
+    'following-sibling': 'osa: sourozenci ZA mnou (stejný rodič)', 'preceding-sibling': 'osa: sourozenci PŘEDE mnou', 'following': 'osa: vše za mnou v dokumentu kromě mých potomků', 'preceding': 'osa: vše přede mnou kromě mých předků',
+    'self': 'osa: já (zkratka .)', 'attribute': 'osa: moje atributy (zkratka @)',
+    'text': 'text() – textový uzel uvnitř elementu', 'node': 'node() – libovolný uzel', 'data': 'data() – atomizace: z uzlu udělá hodnotu (v konstruktoru text místo atributu/elementu)',
+    'count': 'počet položek sekvence', 'position': 'pořadí uzlu v aktuálním kontextu (od 1)', 'last': 'pozice posledního – [last()]',
+    'contains': 'contains(řetězec, podřetězec)', 'starts-with': 'řetězec začíná', 'string': 'textová hodnota uzlu', 'name': 'jméno elementu/atributu', 'not': 'negace – not(@x = "F") ≠ @x != "F"',
+    'distinct-values': 'unikátní hodnoty sekvence', 'sum': 'součet', 'avg': 'průměr', 'min': 'minimum', 'max': 'maximum', 'doc': 'doc("soubor.xml") – otevře dokument', 'exists': 'sekvence není prázdná', 'empty': 'sekvence je prázdná',
+    'for': 'FLWOR: iterace – return se vyhodnotí pro každou položku', 'let': 'FLWOR: naváže CELOU sekvenci najednou', 'return': 'FLWOR: co vrátit (pro každou iteraci)', 'where': 'FLWOR: filtr iterací', 'satisfies': 'some/every $x in … satisfies podmínka – kvantifikátor',
+    'eq': 'value comparison: porovná 2 singletony (delší sekvence = chyba)', 'ne': 'value comparison: nerovná se', 'lt': 'value comparison: menší', 'gt': 'value comparison: větší', 'le': 'value comparison: menší nebo rovno', 'ge': 'value comparison: větší nebo rovno',
+    '//': 'zkratka /descendant-or-self::node()/ – „kdekoli pod"', '@': 'zkratka osy attribute::',
+  },
+};
+const T_FUNCS = new Set(['range', 'labels', 'type', 'nodes', 'relationships', 'length', 'shortestPath', 'coalesce', 'text', 'node', 'data', 'count', 'position', 'last', 'contains', 'starts-with', 'string', 'name', 'not', 'distinct-values', 'sum', 'avg', 'min', 'max', 'doc', 'exists', 'empty', 'find', 'aggregate', 'countDocuments', 'insertOne', 'insertMany', 'updateOne', 'updateMany', 'deleteOne', 'deleteMany', 'replaceOne']);
+const T_AXES = new Set(['child', 'descendant', 'descendant-or-self', 'parent', 'ancestor', 'ancestor-or-self', 'following-sibling', 'preceding-sibling', 'following', 'preceding', 'self', 'attribute']);
+const T_FLWOR = new Set(['for', 'let', 'return', 'where', 'satisfies', 'eq', 'ne', 'lt', 'gt', 'le', 'ge']);
+const _termRe = {};
+function termRe(topic) {
+  if (_termRe[topic]) return _termRe[topic];
+  const sets = TERMS[topic] ? [topic] : ['mongo', 'xml'];
+  const alts = [];
+  sets.forEach(t => Object.keys(TERMS[t]).forEach(k => {
+    const e = k.replace(/[$/.*+?^()[\]{}|\\-]/g, '\\$&');
+    if (k === '//' || k === '@') alts.push([k, `(?<!/)${e}(?=[A-Za-z*])`]);
+    else if (T_AXES.has(k) && t === 'xml') alts.push([k, `(?<![\\w-])${e}(?=::)`]);
+    else if (T_FUNCS.has(k)) alts.push([k, `(?<![\\w$-])${e}(?=\\()`]);
+    else if (T_FLWOR.has(k)) alts.push([k, `(?<![\\w$@/-])${e}(?= [$\\w"'(])`]);
+    else if (k === 'WITH') alts.push([k, '(?<!(?:STARTS|ENDS)\\s+)(?<![\\w$-])WITH(?![\\w-])']);
+    else alts.push([k, `(?<![\\w$-])${e}(?![\\w-])`]);
+  }));
+  alts.sort((a, b) => b[0].length - a[0].length);
+  return (_termRe[topic] = { re: new RegExp(alts.map(a => `(${a[1]})`).join('|'), 'g'), keys: alts.map(a => a[0]), sets });
+}
+function termsify(root) {
+  if (!root) return;
+  const topic = (location.hash.match(/^#\/t\/(\w+)/) || [])[1];
+  if (topic === 'sql') return;
+  const { re, keys, sets } = termRe(topic);
+  const skip = 'textarea,input,button,a,svg,.k,.gl,#ai,.copy,.tblv';
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+  while (tw.nextNode()) { const t = tw.currentNode; if (t.parentElement && !t.parentElement.closest(skip) && (re.lastIndex = 0, re.test(t.data))) nodes.push(t); }
+  nodes.forEach(t => {
+    const f = document.createDocumentFragment(); let last = 0, m; re.lastIndex = 0;
+    while ((m = re.exec(t.data))) {
+      const k = keys[m.slice(1).findIndex(x => x !== undefined)];
+      const set = sets.find(s => TERMS[s][k]);
+      f.append(t.data.slice(last, m.index));
+      const s = document.createElement('span'); s.className = 'gl'; s.textContent = m[0]; s.dataset.t = set + '|' + k;
+      f.append(s); last = m.index + m[0].length;
+    }
+    f.append(t.data.slice(last)); t.replaceWith(f);
+  });
+  // „STARTS WITH" / „ENDS WITH" v obarveném kódu (slova jsou v různých spanech) není klauzule WITH
+  $$('.gl[data-t="cypher|WITH"]', root).forEach(el => {
+    let txt = '', n = el; while (txt.length < 12) { n = n.previousSibling || (n.parentElement !== root && n.parentElement ? n.parentElement.previousSibling : null); if (!n) break; txt = n.textContent + txt; }
+    const m = txt.match(/(STARTS|ENDS)\s+$/); if (m) el.dataset.t = 'cypher|' + m[1];
+  });
+}
+(function termsInit() {
+  const prev = glossOf;
+  glossOf = el => {
+    if (el.dataset.t) { const [s, k] = el.dataset.t.split('|'); const d = TERMS[s] && TERMS[s][k]; return d ? { t: { mongo: 'MongoDB', cypher: 'Cypher', xml: 'XPath / XQuery' }[s], d } : null; }
+    return prev(el);
+  };
+  let q = false;
+  new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; termsify($('#view')); }); }).observe($('#main') || document.body, { childList: true, subtree: true });
+})();
