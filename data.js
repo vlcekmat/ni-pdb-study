@@ -232,3 +232,29 @@ const RUNS = (p, M) => {
 };
 // Clusterovaný vs neclusterovaný: kde leží hledané řádky
 const SCATTER = () => { const hitU = new Set([1, 4, 6, 9, 11, 14, 17, 19]), hitC = new Set([6, 7]); const row = h => Array.from({ length: 20 }, (_, i) => `<i class="${h.has(i) ? 'hit' : ''}"></i>`).join(''); return `<div class="scatter"><div class="calc-t">📦 Stejných 8 řádků na disku (čtvereček = stránka)</div><div class="sc-r"><span>neclusterovaný</span><div>${row(hitU)}</div><b>8 stránek</b></div><div class="sc-r"><span>cluster</span><div>${row(hitC)}</div><b>2 stránky</b></div></div>`; };
+
+/* ---------- vizualizace pro MongoDB a XPath ---------- */
+// Anatomie příkazu: parts [[kód, barva(n|b|p|i|m|k|f), popisek?]]
+const ANAT = (parts, title) => `<div class="anat">${title ? `<div class="calc-t">🔬 ${title}</div>` : ''}<div class="anat-row">${parts.map(([c, t, l]) => `<span class="anat-p${t ? ' k-' + t : ''}"><code>${esc(c)}</code>${l ? `<small>${l}</small>` : ''}</span>`).join('')}</div></div>`;
+// Řádky „pole/hodnoty + co sedí": rows [[popis, položky[], indexy zásahů[], verdikt(true/false/null), poznámka]]
+const ARRS = (title, rows) => `<div class="arrvis">${title ? `<div class="calc-t">🧩 ${title}</div>` : ''}${rows.map(([l, items, hits, ok, note]) => `<div class="arr-r"><span class="arr-l">${l}</span><span class="arr-items">[ ${items.map((x, i) => `<i class="${(hits || []).includes(i) ? 'hit' : ''}">${esc(x)}</i>`).join('')} ]</span><b class="arr-v">${ok === true ? '✅' : ok === false ? '❌' : ''}</b>${note ? `<span class="arr-n">${note}</span>` : ''}</div>`).join('')}</div>`;
+// Dokumenty jako kartičky: docs [[text, stav 'hit'|'miss'|'', popisek]]
+const DOCS = (title, docs) => `<div class="docvis">${title ? `<div class="calc-t">📄 ${title}</div>` : ''}<div class="doc-row">${docs.map(([t, st, l]) => `<div class="doc ${st || ''}"><pre>${esc(t)}</pre>${l ? `<small>${st === 'hit' ? '✅ ' : st === 'miss' ? '❌ ' : ''}${l}</small>` : ''}</div>`).join('')}</div></div>`;
+// Proud dokumentů pipelinou: stages [[název, popis, počet dokumentů]]
+const PIPE = (title, stages) => `<div class="pipe">${title ? `<div class="calc-t">🚰 ${title}</div>` : ''}<div class="pipe-row">${stages.map(([n, d, c], i) => `${i ? '<span class="flow-a">→</span>' : ''}<div class="pipe-s"><b>${n}</b><span class="pipe-docs">${'<i></i>'.repeat(Math.min(c, 12))}${c > 12 ? '…' : ''}</span><small>${d}</small></div>`).join('')}</div></div>`;
+// General comparison: matice dvojic, aspoň jedna ✓ ⇒ true
+const PAIRS = (a, b, op) => {
+  const f = { '=': (x, y) => x == y, '!=': (x, y) => x != y, '<': (x, y) => x < y, '>': (x, y) => x > y }[op];
+  const any = a.some(x => b.some(y => f(x, y)));
+  return `<div class="pairs"><div class="calc-t">🔢 (${a.join(', ')}) ${esc(op)} (${b.join(', ')}) — zkouší se KAŽDÁ dvojice</div><table class="pairs-t"><tr><th>${esc(op)}</th>${b.map(y => `<th>${y}</th>`).join('')}</tr>${a.map(x => `<tr><th>${x}</th>${b.map(y => `<td class="${f(x, y) ? 'yes' : 'no'}">${f(x, y) ? '✓' : '·'}</td>`).join('')}</tr>`).join('')}</table><div>aspoň jedna ✓ ⇒ ${RES(any ? 'true' : 'false')}</div></div>`;
+};
+// Kroky XPath cesty: steps [[krok, počet uzlů po kroku, popis?]]
+const STEPS = (title, steps) => `<div class="pipe">${title ? `<div class="calc-t">👣 ${title}</div>` : ''}<div class="pipe-row">${steps.map(([s, c, d], i) => `${i ? '<span class="flow-a">/</span>' : ''}<div class="pipe-s"><code>${esc(s)}</code><span class="pipe-docs x">${'<i></i>'.repeat(Math.min(c, 12))}${c > 12 ? '…' : ''}</span><small>${c} ${c === 1 ? 'uzel' : c < 5 && c > 0 ? 'uzly' : 'uzlů'}${d ? ' · ' + d : ''}</small></div>`).join('')}</div></div>`;
+// XML strom: lines [[hloubka, druh 'el'|'at'|'tx', text, zvýraznit?]]
+const XTREE = (title, lines) => `<div class="xtree">${title ? `<div class="calc-t">🌲 ${title}</div>` : ''}${lines.map(([d, k, t, h]) => `<div class="xt-l${h ? ' on' : ''}" style="padding-left:${d * 18}px"><span class="xt-${k}">${esc(t)}</span></div>`).join('')}<div class="xt-legend"><span class="xt-el">element</span> <span class="xt-at">@atribut</span> <span class="xt-tx">"text"</span></div></div>`;
+// Osy: malé stromy, v každém zvýrazněno, co osa vrátí vzhledem k uzlu „já"
+const AXES = axes => {
+  const T = [['R', 0], ['A', 1], ['A1', 2], ['já', 1], ['B1', 2], ['B11', 3], ['B2', 2], ['C', 1], ['C1', 2]];
+  const sel = { 'child': ['B1', 'B2'], 'descendant': ['B1', 'B11', 'B2'], 'parent': ['R'], 'ancestor': ['R'], 'following-sibling': ['C'], 'preceding-sibling': ['A'], 'following': ['C', 'C1'], 'preceding': ['A', 'A1'], 'self': ['já'], 'descendant-or-self': ['já', 'B1', 'B11', 'B2'], 'ancestor-or-self': ['R', 'já'] };
+  return `<div class="axes">${axes.map(a => `<div class="ax"><div class="ax-t">${a}::</div>${T.map(([n, d]) => `<div class="ax-n${sel[a].includes(n) ? ' on' : ''}${n === 'já' ? ' me' : ''}" style="margin-left:${d * 14}px">${n}</div>`).join('')}</div>`).join('')}</div>`;
+};

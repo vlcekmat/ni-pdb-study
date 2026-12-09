@@ -176,6 +176,7 @@ ${FLOW(['① tabulka statistik', '② vzorec symbolicky', '③ dosaď čísla', 
 LESSONS.mongo = [
 { t: 'Dokumentový model za 90 sekund', min: 2, html: `
 <div class="tldr">Databáze → kolekce → JSON-like dokumenty (BSON). Každý dokument má unikátní <code>_id</code> (když ho nezadáš, vygeneruje se ObjectId).</div>
+${FLOW(['🖥️ instance','🗄️ databáze','📁 kolekce','📄 dokumenty (každý má _id)']) + DOCS('Embedding vs reference – stejná data dvakrát', [["{ title: \"Samotáři\",\n  actors: [\n    { name: \"Ivan Trojan\" },\n    { name: \"Jiří Macháček\" } ] }", "hit", "embedding: herci uvnitř filmu – 1 dotaz, ale duplicity"], ["{ title: \"Samotáři\",\n  actors: [ \"trojan\", \"machacek\" ] }\n\n{ _id: \"trojan\", name: \"Ivan Trojan\" }", "", "reference: jen id – flexibilní, ale další dotaz / $lookup"]])}
 <ul><li><b>Embedding</b> (vnořené dokumenty/pole) vs <b>reference</b> (uložím id jiného dokumentu). Vnořuj, co čteš spolu; referencuj, když je to obří/sdílené/neomezeně rostoucí.</li>
 <li>Extrémy, kterým se vyhnout: všechno v jedné kolekci / kolekce pro každou relační tabulku.</li>
 <li>Volitelná <b>validace schématu</b> přes <code>$jsonSchema</code> v <code>createCollection</code> (povinná pole, enum, bsonType…).</li>
@@ -190,6 +191,7 @@ db.c.updateOne(query, update, {upsert: true})
 db.c.updateMany(query, update)
 db.c.replaceOne(query, wholeNewDoc)
 db.c.deleteOne(query)         db.c.deleteMany(query)`)}
+${ANAT([["db.animal", null, "kolekce"], [".find(", null, ""], ["{ origin: \"Asia\" }", "n", "① QUERY – které dokumenty"], [",", null, ""], ["{ name: 1, _id: 0 }", "b", "② PROJEKCE – která pole"], [")", null, ""], [".sort({ name: 1 })", "p", "③ modifikátory kurzoru"]], 'Anatomie find()')}
 <div class="trap">Projekce v query: <code>find({name: 1})</code> hledá name rovné 1! Projekce je <b>druhý</b> argument.</div>`,
   check: { q: 'Vrať jen jména všech zvířat:', opts: ['db.animal.find({name: 1})', 'db.animal.find({}, {name: 1, _id: 0})', 'db.animal.find({name}, {})'], a: 1, why: 'Prázdná query {} = všechny dokumenty; projekce je 2. argument.' } },
 
@@ -201,6 +203,7 @@ ${C('mongo', `db.actors.find({ year: 1966, "name.first": "Jiri" })   // implicit
 db.employee.find({ name: { last: "Johnson", first: "Alice" } })
 // správně
 db.employee.find({ "name.last": "Johnson", "name.first": "Alice" }, { _id: 0, email: 1 })`)}
+${DOCS('Dotaz { name: { last: "Johnson", first: "Alice" } } proti uloženým dokumentům', [["name: { first: \"Alice\",\n        last: \"Johnson\" }", "miss", "jiné pořadí polí → NESEDÍ"], ["name: { last: \"Johnson\",\n        first: \"Alice\",\n        middle: \"B\" }", "miss", "pole navíc → NESEDÍ"], ["name: { last: \"Johnson\",\n        first: \"Alice\" }", "hit", "přesně stejné → sedí"]]) + ANAT([["\"name.last\": \"Johnson\"", "b", "tečková notace: nezáleží na pořadí ani polích navíc"], ["\"name.first\": \"Alice\"", "b", ""]], 'Bezpečná cesta')}
 <div class="trap">Uloženo jako <code>{first, last}</code>, dotaz <code>{last, first}</code> ≠ → nic. Pokazí to i jakékoli pole navíc v uloženém poddokumentu.</div>
 <div class="tip">Vyzkoušej obojí v 🍃 Mongo sandboxu na datech zoo.</div>`,
   check: { q: 'Uloženo: name: {first:"Alice", last:"Johnson", middle:"B"}. Najde {name: {first:"Alice", last:"Johnson"}}?', opts: ['Ano', 'Ne'], a: 1, why: 'Rovnost celého poddokumentu musí sedět přesně – pole navíc to rozbije.' } },
@@ -213,6 +216,7 @@ db.animal.find({ sex: { $exists: false } })
 db.movies.find({ director: { $exists: 1 } })
 db.animal.find({ food: { $in: ["leaves", "eggs"] } }) // jedno nebo druhé
 db.animal.find({ food: { $nin: ["leaves"] } })`)}
+${ARRS('Které hodnoty projdou?', [["capacity: { $gte: 3, $lte: 10 }", ["2", "3", "5", "8", "12"], [1, 2, 3], null, "víc operátorů na jednom poli = AND → rozsah 3..10"], ["food: { $in: [\"leaves\", \"eggs\"] }", ["meat", "eggs", "fish", "leaves"], [1, 3], null, "$in = rovná se KTERÉKOLI z hodnot"]])}
 <table><tr><th>op</th><th>význam</th></tr>
 <tr><td>$eq $ne</td><td>= ≠</td></tr><tr><td>$lt $lte $gt $gte</td><td>&lt; ≤ &gt; ≥</td></tr>
 <tr><td>$in / $nin</td><td>rovná se (ne)nějaké hodnotě ze seznamu; u pole: pole obsahuje aspoň jednu</td></tr>
@@ -229,6 +233,7 @@ db.actors.find({ $and: [ {movies: "medvidek"}, {movies: "samotari"} ] }) // oba
 db.actors.find({ movies: { $size: 0 } })                           // prázdné pole
 db.actors.find({ "movies.0": { $exists: 1 } })                     // má ≥1 prvek
 db.movies.find({ awards: { $elemMatch: { type: "Czech Lion", year: 2005 } } })`)}
+${ARRS('Dokument: movies: ["medvidek", "samotari", "pupendo"]', [["{ movies: \"samotari\" }", ["medvidek", "samotari", "pupendo"], [1], true, "rovnost na poli = pole OBSAHUJE"], ["{ movies: { $all: [\"medvidek\", \"pupendo\"] } }", ["medvidek", "samotari", "pupendo"], [0, 2], true, "obsahuje všechny (na pořadí nezáleží)"], ["{ movies: { $all: [\"medvidek\", \"kolja\"] } }", ["medvidek", "samotari", "pupendo"], [0], false, "kolja chybí"], ["{ movies: { $size: 3 } }", ["medvidek", "samotari", "pupendo"], [0, 1, 2], true, "přesně 3 prvky"], ["{ movies: [\"samotari\", \"medvidek\", \"pupendo\"] }", ["medvidek", "samotari", "pupendo"], [], false, "celé pole: jiné pořadí → nesedí"]]) + ARRS('Dokument: awards: [ {type: "Czech Lion", year: 2004}, {type: "Audience", year: 2005} ]', [["\"awards.type\": \"Czech Lion\", \"awards.year\": 2005", ["Czech Lion 2004", "Audience 2005"], [0, 1], true, "každou podmínku splní JINÝ prvek → dokument projde (to nechceš!)"], ["awards: { $elemMatch: { type: \"Czech Lion\", year: 2005 } }", ["Czech Lion 2004", "Audience 2005"], [], false, "žádný JEDEN prvek nesplní obě podmínky → správně nic"]])}
 <div class="trap"><code>{"awards.type": "Czech Lion", "awards.year": 2005}</code> může splnit <b>každý jiný prvek</b> (Český lev z 2004 + jiná cena z 2005). Použij <code>$elemMatch</code>! (Zoo: „krmeno zaměstnancem 1 larvami".)</div>
 <div class="trap"><code>{food: "eggs", food: "leaves"}</code> – duplicitní klíč v JS objektu, první se tiše zahodí. Použij $all nebo $and.</div>
 <div class="tip">„movies definované jako pole" (ne řetězec): <code>$or: [{movies: {$size: 0}}, {"movies.0": {$exists: 1}}]</code>.</div>`,
@@ -239,6 +244,7 @@ db.movies.find({ awards: { $elemMatch: { type: "Czech Lion", year: 2005 } } })`)
 ${C('mongo', `db.movies.find({ $or: [ { title: "Vratne lahve" }, { "title.cs": "Vratne lahve" } ] }, { title: 1, _id: 0 })
 db.movies.find({ $or: [ { genres: { $all: ["comedy", "drama"] } }, { rating: { $gte: 80 } } ] }, { _id: 1 })
 db.movies.find({ rating: { $not: { $gte: 80 } } })   // najde i dokumenty BEZ ratingu!`)}
+${DOCS('{ rating: { $not: { $gte: 80 } } }', [["{ title: \"Samotáři\", rating: 84 }", "miss", "84 ≥ 80 → vyřazen"], ["{ title: \"Medvídek\", rating: 53 }", "hit", "53 < 80"], ["{ title: \"Kolja\" }", "hit", "rating CHYBÍ → $not ho taky vrátí!"]])}
 <ul><li><code>$and</code>, <code>$or</code>: pole s ≥ 2 dotazy (podle poznámek), na nejvyšší úrovni dotazu.</li>
 <li><code>$not: {operátor: hodnota}</code> – neguje právě jeden operátorový výraz, nikdy na nejvyšší úrovni.</li>
 <li><code>$nor</code> – žádný z dotazů.</li></ul>
@@ -253,6 +259,7 @@ ${C('mongo', `{ name: 1, species: 1, _id: 0 }        // inclusion (+ skrýt _id)
 { food: { $slice: 2 } }   { food: { $slice: -1 } }   // první 2 / poslední 1
 { awards: { $elemMatch: { year: 2005 } } }  // jen první vyhovující prvek
 db.movies.find({ actors: { $regex: /ova$/ } }, { "actors.$": 1 })  // první prvek, který splnil QUERY`)}
+${ARRS('movies: ["a", "b", "c", "d"] – co projekce vrátí', [["{ movies: { $slice: 2 } }", ["a", "b", "c", "d"], [0, 1], null, "první 2"], ["{ movies: { $slice: -1 } }", ["a", "b", "c", "d"], [3], null, "poslední 1"], ["{ movies: { $slice: [1, 2] } }", ["a", "b", "c", "d"], [1, 2], null, "přeskoč 1, vezmi 2"], ["{ movies: { $elemMatch: { $gt: \"b\" } } }", ["a", "b", "c", "d"], [2], null, "jen PRVNÍ vyhovující prvek"]])}
 <ul><li><code>$elemMatch</code> (projekce): první prvek splňující vlastní podmínku; když žádný, pole se nevrátí.</li>
 <li><code>"arr.$": 1</code> (poziční): první prvek, který splnil podmínku na to pole v <b>query</b>.</li>
 <li><code>$slice: count | -count | [skip, count]</code>.</li></ul>
@@ -264,6 +271,7 @@ db.movies.find({ actors: { $regex: /ova$/ } }, { "actors.$": 1 })  // první prv
 ${C('mongo', `db.movies.find({ year: { $gte: 2000, $lte: 2005 }, director: { $exists: 1 } }, { _id: 1 })
   .sort({ rating: -1, year: 1 })
   .skip(0).limit(10)`)}
+${PIPE('Vždy v tomhle pořadí, ať to napíšeš jakkoli', [["find", "10 dokumentů", 10], ["sort", "seřazeno podle rating ↓", 10], ["skip(2)", "2 přeskočené", 8], ["limit(3)", "vezmi 3", 3]])}
 <div class="tip">Řadit jde i podle pole, které nepromítáš.</div>`,
   check: { q: 'rating sestupně:', opts: ['sort({rating: 1})', 'sort({rating: -1})', 'sort({rating: "desc"})'], a: 1, why: '-1 = sestupně.' } },
 
@@ -277,6 +285,7 @@ db.animal.updateOne({ name: "Oskar" }, { $addToSet: { food: "bamboo" } })   // b
 db.animal.updateOne({ name: "Oskar" }, { $pop: { food: 1 } })              // odebere POSLEDNÍ
 db.animal.updateMany({}, { $pull: { food: "leaves" } })
 db.animal.updateMany({}, { $unset: { sex: "" } })`)}
+${ARRS('food: ["leaves", "eggs", "fish"] → po updatu', [["$push: { food: \"eggs\" }", ["leaves", "eggs", "fish", "eggs"], [3], null, "přidá na konec, i duplicitu"], ["$addToSet: { food: \"eggs\" }", ["leaves", "eggs", "fish"], [], null, "eggs už tam je → beze změny"], ["$push: { food: { $each: [\"a\", \"b\"] } }", ["leaves", "eggs", "fish", "a", "b"], [3, 4], null, "víc prvků naráz"], ["$pop: { food: 1 }", ["leaves", "eggs"], [], null, "1 → zmizí POSLEDNÍ (fish)"], ["$pop: { food: -1 }", ["eggs", "fish"], [], null, "−1 → zmizí PRVNÍ (leaves)"], ["$pull: { food: \"eggs\" }", ["leaves", "fish"], [], null, "odstraní všechny shody"]])}
 <div class="fix">PDF píše, že <code>$pop: 1</code> odebere první prvek. V MongoDB je to naopak: <b><code>1</code> odebere POSLEDNÍ prvek, <code>-1</code> odebere PRVNÍ</b>.</div>
 <div class="trap">updateOne bez operátoru (<code>{name: "X"}</code>) je v současném Mongu chyba – použij <code>$set</code> nebo <code>replaceOne</code>.</div>`,
   check: { q: 'Přidej "bamboo" jen pokud tam ještě není:', opts: ['$push', '$addToSet', '$set'], a: 1, why: '$addToSet ignoruje duplicity.' } },
@@ -287,6 +296,7 @@ ${C('mongo', `db.animal.find({ $expr: { $eq: [ { $month: "$birthday" }, 12 ] } }
                 { _id: 0, name: 1, species: 1, birthday: 1 })
 
 db.animal.find({}, { _id: 0, name: 1, food: { $slice: ["$food", 0, 2] } })  // agregační $slice`)}
+${ANAT([["{ $expr:", null, "„teď počítám výraz\""], ["{ $eq: [", null, ""], ["{ $month: \"$birthday\" }", "p", "hodnota pole → s $"], [",", null, ""], ["12", "n", "konstanta"], ["] } }", null, ""]], 'Uvnitř $expr: pole = "$jméno"')}
 <div class="trap">Uvnitř $expr je to <code>"$birthday"</code> (s dolarem). Mimo něj se názvy polí píšou bez $.</div>`,
   check: { q: 'Jak se v $expr odkážeš na pole birthday?', opts: ['birthday', '"$birthday"', '$$birthday'], a: 1, why: 'Cesty k polím v agregačních výrazech jsou řetězce začínající $.' } },
 
@@ -308,6 +318,7 @@ db.animal.aggregate([
   { $project: { _id: 0, name: 1, species: 1, enclosure_id: 1,
                 enclosure_type: "$enclosure.enclosure_type", capacity: "$enclosure.capacity" } }
 ])`)}
+${PIPE('Pipeline objednávek: dokumenty tečou zleva doprava', [["kolekce orders", "12 objednávek", 12], ["$match", "jen shipped", 8], ["$group", "1 dokument za zákazníka", 3], ["$sort", "podle total ↓", 3]]) + DOCS('$unwind: "$feedings" – z 1 dokumentu se stanou 3', [["{ name: \"Oskar\",\n  feedings: [f1, f2, f3] }", "", "vstup"], ["{ name: \"Oskar\", feedings: f1 }", "hit", ""], ["{ name: \"Oskar\", feedings: f2 }", "hit", ""], ["{ name: \"Oskar\", feedings: f3 }", "hit", ""]]) + DOCS('$lookup: připoj odpovídající dokumenty jako POLE', [["animal:\n{ name: \"Joy\",\n  enclosure_id: 3 }", "", "zvíře"], ["enclosure:\n{ enclosure_id: 3,\n  type: \"Barrier\" }", "", "výběh"], ["{ name: \"Joy\", enclosure_id: 3,\n  enclosure: [ { enclosure_id: 3,\n               type: \"Barrier\" } ] }", "hit", "výsledek – vždy pole (i prázdné)"]])}
 <ul><li><code>$group: {_id: &lt;výraz klíče&gt;, f: {$sum|$avg|$min|$max|$push|$addToSet|$first: výraz}}</code> · <code>{$sum: 1}</code> počítá.</li>
 <li>Výstup <code>$lookup</code> je vždy <b>pole</b> (prázdné, když nic nesedí — jako left join).</li>
 <li>$unwind zahodí dokumenty s chybějícím/prázdným polem (pokud není <code>preserveNullAndEmptyArrays: true</code>).</li></ul>`,
@@ -468,6 +479,7 @@ LESSONS.xml = [
 { t: 'XML datový model a pořadí dokumentu', min: 2, html: `
 <div class="tldr">Strom uzlů: dokument, element, atribut, text (+ komentáře, PI). Pořadí dokumentu (document order) = pořadí počátečních tagů v souboru.</div>
 <p>V souboru s lety: <code>&lt;airport&gt;</code> (kořenový element) → <code>&lt;lines&gt;</code> → <code>&lt;line number="EK140"&gt;</code> → <code>&lt;airline&gt;</code> text „Emirates Airlines"… a <code>&lt;flights&gt;</code> → <code>&lt;flight date="…"&gt;</code> → <code>&lt;line&gt;EK140&lt;/line&gt;</code> (odkaz na linku!), <code>&lt;aircraft …/&gt;</code>, <code>&lt;tickets&gt;</code>.</p>
+${XTREE('Zjednodušený strom souboru s lety', [[0, "el", "airport  ← kořen!", true], [1, "el", "lines"], [2, "el", "line"], [3, "at", "@number = \"EK140\""], [3, "el", "airline"], [4, "tx", "\"Emirates Airlines\""], [3, "el", "departure"], [4, "el", "airport", true], [5, "at", "@code = \"PRG\""], [5, "tx", "\"Václav Havel Airport\""], [3, "el", "arrival"], [4, "el", "airport", true], [2, "el", "line …"], [1, "el", "flights"], [2, "el", "flight"], [3, "at", "@date = \"2017-10-12\""], [3, "el", "line"], [4, "tx", "\"EK140\"  ← odkaz na linku"], [3, "el", "aircraft"], [3, "el", "tickets"], [4, "el", "ticket"], [5, "at", "@class = \"Y\""], [5, "tx", "\"jméno cestujícího\""]])}
 <div class="trap">Název <code>airport</code> je použitý dvakrát: KOŘENOVÝ element a <code>departure/airport</code>, <code>arrival/airport</code>. Takže <code>//airport</code> vrátí i kořen! Prohlédni si data v 🌲 sandboxu.</div>`,
   check: { q: 'V těchto datech vrací //airport/@code kódy z…', opts: ['jen kořene', 'elementů airport v departure/arrival (kořen @code nemá)', 'ničeho'], a: 1, why: 'Kořenový <airport> nemá atribut code, nic nepřidá.' } },
 
@@ -477,6 +489,7 @@ ${C('xml', `/child::airport/child::lines/child::line/child::airline     (: plná
 /airport/lines/line/airline                                (: zkrácená :)
 //line/airline
 //airline`)}
+${ANAT([["/", null, "start: kořen dokumentu"], ["child::", "i", "osa"], ["airport", "b", "node test"], ["/", null, ""], ["child::", "i", "osa"], ["lines", "b", "node test"], ["/", null, ""], ["line", "b", "(osa child vynechána)"], ["[@number = \"EK140\"]", "p", "predikát (filtr)"]], 'Krok = osa :: node test [predikát]') + STEPS('/airport/lines/line/airline – kolik uzlů zbude po každém kroku', [["airport", 1], ["lines", 1], ["line", 4], ["airline", 4, "jména společností"]])}
 <p>Každý krok se vyhodnotí pro <b>každý</b> uzel z předchozího kroku; výsledky se sloučí, odstraní se duplicity a vrátí se v pořadí dokumentu.</p>`,
   check: { q: 'Co je „lines" v "/airport/lines/line"?', opts: ['osa', 'node test (název elementu) na výchozí ose child', 'predikát'], a: 1, why: 'Vynechaná osa ⇒ child::.' } },
 
@@ -488,6 +501,7 @@ ${C('xml', `/child::airport/child::lines/child::line/child::airline     (: plná
 <tr><td>following-sibling / preceding-sibling</td><td>stejný rodič, za mnou / přede mnou</td></tr>
 <tr><td>following / preceding</td><td>vše za / přede mnou v pořadí dokumentu, <b>bez</b> mých potomků/předků</td></tr>
 <tr><td>attribute</td><td>moje atributy (@)</td></tr><tr><td>self</td><td>já (.)</td></tr></table>
+${AXES(['child','descendant','parent','ancestor','following-sibling','preceding-sibling','following','preceding'])}
 <div class="tip">Na zpětných osách je pozice [1] <b>nejbližší</b> uzel (např. <code>ancestor::*[1]</code> = rodič).</div>`,
   check: { q: 'Která osa vrací všechny pozdější uzly v dokumentu, ale ne moje potomky?', opts: ['following-sibling', 'following', 'descendant'], a: 1, why: 'following = vše za mým koncovým tagem, na libovolné úrovni.' } },
 
@@ -499,6 +513,7 @@ ${C('xml', `//airport/text()                           (: textový obsah :)
 //line/*[name() = "departure" or name() = "arrival"]/airport/text()
 data(//airport/@code)                      (: hodnoty atributů :)
 data(//child::airport/attribute::code)`)}
+${ANAT([["//", null, "= /descendant-or-self::node()/"], ["airport", "b", "element airport kdekoli"], ["/", null, ""], ["@code", "p", "= attribute::code"]], 'Rozbal si zkratky') + XTREE('//airport/@code vs //airport/text()', [[0, "el", "airport"], [1, "at", "@code = \"PRG\"  ← @code", true], [1, "tx", "\"Václav Havel Airport\"  ← text()", true]])}
 <div class="trap"><code>*</code> na ose attribute (<code>@*</code>) znamená všechny atributy; na ose child všechny elementy — nikdy nezachytí textové uzly.</div>`,
   check: { q: '"//" se rozepíše na…', opts: ['/descendant::', '/descendant-or-self::node()/', '/child::*/'], a: 1, why: 'Proto se //ticket[1] chová „po rodičích" (další kartička).' } },
 
@@ -517,6 +532,7 @@ ${C('xml', `/airport/flights/flight[3]/tickets/ticket[last()]       (: poslední
 <div class="calc-t">👀 Co se vybere (tickety ve třech letech):</div>
 <div class="xlast"><span style="align-self:center;min-width:9em"><code>//ticket[last()]</code></span><div class="grp">&lt;tickets&gt; <i>t</i><i>t</i><i class="on">t</i></div><div class="grp">&lt;tickets&gt; <i>t</i><i class="on">t</i></div><div class="grp">&lt;tickets&gt; <i>t</i><i>t</i><i class="on">t</i></div></div>
 <div class="xlast"><span style="align-self:center;min-width:9em"><code>(//ticket)[last()]</code></span><div class="grp">&lt;tickets&gt; <i>t</i><i>t</i><i>t</i></div><div class="grp">&lt;tickets&gt; <i>t</i><i>t</i></div><div class="grp">&lt;tickets&gt; <i>t</i><i>t</i><i class="on">t</i></div></div>
+${ARRS('Na pořadí predikátů záleží – pozice se přečíslují po každém filtru', [["//flight", ["10-12", "10-13", "10-13", "10-14", "10-15", "10-15", "10-18", "10-18", "10-18"], [], null, "9 letů (data)"], ["[@date = \"2017-10-13\"]", ["10-13 LH1691", "10-13 EK140"], [0, 1], null, "zbudou 2 → nově očíslované 1, 2"], ["…[2]", ["10-13 LH1691", "10-13 EK140"], [1], null, "//flight[@date=\"2017-10-13\"][2] → EK140"], ["//flight[2]", ["10-12", "10-13 LH1691", "10-13", "…"], [1], null, "nejdřív 2. let celkově…"], ["…[@date = \"2017-10-13\"]", ["10-13 LH1691"], [0], null, "//flight[2][@date=\"2017-10-13\"] → LH1691 (jiný výsledek!)"]])}
 <p>Víc predikátů = AND, aplikují se zleva doprava (pozice se po každém přečíslují!):</p>
 ${C('xml', `/airport/flights/flight[@date = "2017-10-13"][aircraft/@registration = "A6-EOQ"]/line
 /airport/flights/flight[@date = "2017-10-13" and aircraft/@registration = "A6-EOQ"]/line`)}
@@ -533,6 +549,7 @@ ${C('xml', `(1, 0) = (1, 0)    (: true :)
 //flight[.//ticket][.//@class != "F" and .//@class != "C"]
 (: CORRECT – žádný ticket není F ani C :)
 //flight[.//ticket][not(.//@class = "F" or .//@class = "C")]`)}
+${PAIRS([1, 0], [1, 0], '=') + PAIRS([1, 0], [1, 0], '!=') + PAIRS(['Y', 'F'], ['F'], '!=') + '<p class="muted" style="margin-top:-4px">☝️ Let s tickety Y a F: <code>.//@class != "F"</code> je TRUE (Y ≠ F). Proto „žádný ticket F“ = <code>not(.//@class = "F")</code>.</p>'}
 <ul><li>Value comparison <code>eq ne lt le gt ge</code>: oba operandy musí být singletony; prázdný operand → prázdný výsledek; delší sekvence → <b>chyba</b>.</li>
 <li>Porovnání uzlů: <code>is</code> (stejný uzel), <code>&lt;&lt;</code> / <code>&gt;&gt;</code> (před/za v pořadí dokumentu).</li></ul>
 <div class="trap"><code>//flight[//@class = "F"]</code> – <code>//</code> uvnitř predikátu začíná od KOŘENE DOKUMENTU, projde tedy každý let. Použij <code>.//</code>.</div>
@@ -546,6 +563,7 @@ ${C('xml', `distinct-values(//ticket/@class)                     (: Y F C :)
 count(//flight[@date >= "2017-10-18" and not(aircraft)]/line)
 string-join(//flight[1]/tickets/ticket/text(), ", ")
 count(//flight[@date = "2017-10-18"][line = //line[arrival/airport/@country = "DEU"]/@number])`)}
+${ARRS('Join idiom: line = //line[…DEU…]/@number', [["DEU linky (@number)", ["LH1691", "LH1397"], [0, 1], null, "pravá strana = sekvence 2 hodnot"], ["let 10-18, line", ["EK140"], [], false, "EK140 se nerovná žádné"], ["let 10-18, line", ["LH1691"], [0], true, "rovná se jedné z nich → stačí"], ["let 10-18, line", ["LH1397"], [0], true, ""]]) + '<p class="muted" style="margin-top:-4px">→ <code>count(…)</code> = ' + RES(2) + '</p>'}
 <div class="tip">Poslední je <b>join</b>: <code>line = //line[…]/@number</code> je general comparison – pravda, když se linka letu rovná KTERÉMUKOLI z čísel. Tenhle idiom je v cvičení všude.</div>
 <div class="tip">Datum v ISO formátu se správně porovnává i jako řetězec: <code>@date &gt;= "2017-10-18"</code>.</div>`,
   check: { q: 'Počet linek letících do Německa je…', opts: ['count(//line[arrival/airport/@country="DEU"])', 'count(//line/arrival/airport/@country="DEU")'], a: 0, why: 'Druhá varianta počítá jednu boolean hodnotu.' } },
@@ -557,6 +575,7 @@ for $f in //flight
 where ($f/@date = "2017-10-18") and ($f/line = $a)
 order by $f/@date descending
 return $f`)}
+${ARRS('for vs let nad (1, 2, 3)', [["for $x … iterace 1", ["1"], [0], null, ""], ["for $x … iterace 2", ["2"], [0], null, ""], ["for $x … iterace 3", ["3"], [0], null, "return se vyhodnotí 3× → count($x) = 1 1 1"], ["let $x := …", ["1", "2", "3"], [0, 1, 2], null, "jedno navázání celé sekvence → return 1× → count($x) = 3"]])}
 <ul><li><code>for $x in S</code> → jedna iterace na každou položku. <code>let $x := S</code> → jedno navázání celé sekvence.</li>
 <li>Víc <code>for</code> = vnořené cykly (kartézský součin); víc klíčů v <code>order by</code> oddělených čárkou, každý s <code>ascending|descending</code>.</li>
 <li>Kvantifikátory: <code>some $x in S satisfies C</code>, <code>every $x in S satisfies C</code>.</li>
@@ -586,6 +605,7 @@ element line {
   element departure { data($n/departure/time) },
   element arrival { data($n/arrival/time) }
 }`)}
+${DOCS('Co vznikne z konstruktoru?', [["<code>{ $n/@number }</code>\n  ⇒ <code number=\"EK140\"/>", "miss", "atributový uzel se stal ATRIBUTEM"], ["<code>{ data($n/@number) }</code>\n  ⇒ <code>EK140</code>", "hit", "data() → hodnota jako text"], ["<departure>{ $n/departure/time }</departure>\n  ⇒ <departure><time>13:55</time></departure>", "miss", "zkopíroval se celý element"], ["<line origin=\"{ $n/…/@code }\">\n  ⇒ <line origin=\"PRG\">", "hit", "v hodnotě atributu se atomizuje samo"]])}
 <div class="trap"><code>&lt;code&gt;{ $n/@number }&lt;/code&gt;</code> — atributový UZEL v obsahu elementu se stane atributem &lt;code&gt;, ne jeho textem! <code>&lt;departure&gt;{ $n/departure/time }&lt;/departure&gt;</code> zkopíruje celý element &lt;time&gt;. Použij <code>data()</code> nebo <code>/text()</code>.</div>
 <div class="tip">Uvnitř hodnoty atributu <code>"{ … }"</code> se hodnoty atomizují automaticky, takže <code>@code</code> bez data() je tam v pořádku.</div>`,
   check: { q: '<x>{ $f/@date }</x> vytvoří…', opts: ['<x>2017-10-12</x>', '<x date="2017-10-12"/>'], a: 1, why: 'Atributové uzly v obsahu se připojí ke konstruovanému elementu.' } }
