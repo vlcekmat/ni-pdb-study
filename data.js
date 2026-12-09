@@ -278,7 +278,7 @@ const GRAPH = (title, nodes, edges, o = {}) => {
 // Filmový graf z přednášky (filmy → herci)
 const MOVIE_NODES = [['VL', 'Vratné', 'movie', 80, 50, 'Vratné lahve'], ['SA', 'Samot.', 'movie', 230, 50, 'Samotáři'], ['ME', 'Medv.', 'movie', 380, 50, 'Medvídek'], ['ST', 'Štěstí', 'movie', 530, 50, 'Štěstí']].concat([['SV', 'Svěrák', 'actor', 50, 200, 'Z. Svěrák'], ['MA', 'Mach.', 'actor', 170, 200, 'J. Macháček'], ['TR', 'Trojan', 'actor', 300, 200, 'I. Trojan'], ['SC', 'Schn.', 'actor', 430, 200, 'J. Schneiderová'], ['VI', 'Vilh.', 'actor', 555, 200, 'T. Vilhelmová']]);
 const MOVIE_EDGES = [['VL', 'MA'], ['VL', 'SV'], ['SA', 'TR'], ['SA', 'MA'], ['SA', 'SC'], ['ME', 'TR'], ['ME', 'MA']];
-const MGRAPH = (title, hlNodes = [], hlEdges = [], note) => GRAPH(title, MOVIE_NODES.map(n => [...n, hlNodes.includes(n[0])]), MOVIE_EDGES.map(([a, b]) => [a, b, 'PLAY', hlEdges.some(([x, y]) => x === a && y === b)]), { h: 245, note });
+const MGRAPH = (title, hlNodes = [], hlEdges = [], note) => GRAPH(title, MOVIE_NODES.map(n => [...n, hlNodes.includes(n[0])]), MOVIE_EDGES.map(([a, b]) => { const h = hlEdges.some(([x, y]) => x === a && y === b); return [a, b, h ? 'PLAY' : '', h]; }), { h: 245, note });
 // Graf letišť s cestou (seznam kódů)
 const AGRAPH = (title, path = [], note) => {
   const hl = new Set(path.slice(1).map((c, i) => path[i] + '>' + c));

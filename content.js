@@ -377,7 +377,7 @@ RETURN [x IN nodes(path) | x.code] AS total_path,
 ORDER BY total_price LIMIT 3;`)}
 <div class="hops"><span class="ap">sf</span><span class="fl">─✈→</span><span class="ap tr">A</span><span class="fl">─✈→</span><span class="ap tr">B</span><span class="fl">─✈→</span><span class="ap tr">C</span><span class="fl">─✈→</span><span class="ap tr">D</span><span class="fl">─✈→</span><span class="ap">ny</span></div>
 <p class="muted" style="margin-top:-4px">5 letů (✈ = hrany) a 4 přestupy (zvýrazněná letiště). Proto „≤ 4 přestupy" = <code>*1..5</code>.</p>
-${AGRAPH('Platná cesta pro *1..5: sf → la → sf → ch → ny', ['sf','la','ch','ny'], 'uzel sf je na cestě dvakrát (to smí), ale každá hrana jen jednou. Cena = 50 + 50 + 250 + 250 = 600.')}
+${AGRAPH('Platná cesta pro *1..5: sf → la → sf → ch → ny', ['sf','la','sf','ch','ny'], 'uzel sf je na cestě dvakrát (to smí), ale každá hrana jen jednou. Cena = 50 + 50 + 250 + 250 = 600.')}
 <div class="trap"><b>Hrany vs přestupy</b>: „maximálně 4 přestupy" = maximálně <b>5</b> letů = <code>*1..5</code>. Přestupy = hrany − 1.</div>
 <div class="tip">V rámci jednoho MATCH se hrana v cestě nikdy nepoužije dvakrát (<b>relationship uniqueness</b>), ale uzly se opakovat MŮŽOU (sf → la → sf → ch je platné!). Vyzkoušej v 🕸️ průzkumníku cest.</div>
 <div class="trap">Neorientované cesty <code>-[:KNOW*]-</code> se vrací do startu → přidej <code>WHERE s &lt;&gt; a</code> a <code>DISTINCT</code>.</div>`,
