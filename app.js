@@ -355,19 +355,19 @@ function renderSqlLab(el) {
     <div class="row">BLOCKSIZE <input type="number" id="s_bs" value="4096"> ROWAVG <input type="number" id="s_ra" value="60"></div>
     <div class="row" style="margin-top:6px">n<sub>R</sub> <input type="number" id="s_n" value="30000"> f<sub>I</sub> <input type="number" id="s_f" value="100"></div>
     <div class="row" style="margin-top:6px">počet různých ne-NULL klíčů v indexu <input type="number" id="s_v" value="30000"></div>
-    <div class="out" id="s_out"></div></div>
+    <div class="out" id="s_out"></div><div id="s_vis"></div></div>
    <div class="card"><h3>🔎 Selekce / rozsah</h3>
     <div class="row">p<sub>R</sub> <input type="number" id="r_p" value="500"> b<sub>R</sub> <input type="number" id="r_b" value="60"></div>
     <div class="row" style="margin-top:6px">I <input type="number" id="r_i" value="3"> b<sub>I</sub> <input type="number" id="r_bi" value="150"></div>
     <div class="row" style="margin-top:6px">vyhovujících řádků k <input type="number" id="r_k" value="150"></div>
-    <div class="out" id="r_out"></div></div>
+    <div class="out" id="r_out"></div><div id="r_vis"></div></div>
    <div class="card"><h3>🔁 Nested loops join</h3>
     <div class="row">p<sub>R</sub> <input type="number" id="j_r" value="3"> p<sub>S</sub> <input type="number" id="j_s" value="500"> M <input type="number" id="j_m" value="4"></div>
-    <div class="out" id="j_out"></div></div>
+    <div class="out" id="j_out"></div><div id="j_vis"></div></div>
    <div class="card"><h3>🗂️ Externí řazení / merge join</h3>
     <div class="row">p <input type="number" id="o_p" value="250"> M <input type="number" id="o_m" value="5"></div>
     <div class="row" style="margin-top:6px">(pro merge join) druhý vstup p<sub>2</sub> <input type="number" id="o_p2" value="10"></div>
-    <div class="out" id="o_out"></div></div>
+    <div class="out" id="o_out"></div><div id="o_vis"></div></div>
   </div>`;
   const g = id => +$('#' + id).value;
   const calc = () => {
@@ -385,6 +385,12 @@ function renderSqlLab(el) {
     const sortInfo = p => { const seq = [Math.ceil(p / Mo)]; while (seq[seq.length - 1] > 1) seq.push(Math.ceil(seq[seq.length - 1] / (Mo - 1))); const passes = seq.length; return { seq, passes, cost: 2 * passes * p }; };
     const a = sortInfo(p1), b2 = sortInfo(p2);
     $('#o_out').innerHTML = Mo < 3 ? '<span class="err">M musí být ≥ 3</span>' : `průchod 0: ⌈${p1}/${Mo}⌉ = ${a.seq[0]} běhů; slučuje se po M−1 = ${Mo - 1}\nběhy: ${a.seq.join(' → ')}\nprůchodů = ${a.passes}\ncena řazení = 2·${a.passes}·${p1} = <b>${a.cost}</b>\n\nmerge join = sort(${p1}) + sort(${p2}) + ${p1} + ${p2}\n          = ${a.cost} + ${b2.cost} + ${p1 + p2} = <b>${a.cost + b2.cost + p1 + p2}</b>`;
+    try {
+      $('#s_vis').innerHTML = b > 0 && vv > 1 && f > 1 ? PAGE(b) + TREE(vv, f) : '';
+      $('#r_vis').innerHTML = BARS([['full scan', P], ['neclusterovaný index', I + Math.ceil(k / bI) + k], ['cluster index', I + Math.ceil(k / bI) + Math.ceil(k / bR)]], { title: 'Celé řádky pro k = ' + k, log: true });
+      $('#j_vis').innerHTML = M >= 3 ? MEM(Math.min(M, 14)) + NLVIS(o, in_, M) : '';
+      $('#o_vis').innerHTML = Mo >= 3 && p1 > 0 ? RUNS(p1, Mo) : '';
+    } catch (e) { }
   };
   $$('input', el).forEach(i => i.oninput = calc); calc();
 }
@@ -713,6 +719,12 @@ Pravidla:
 - Pozor na chyby v poznámkách: $pop: 1 odebere POSLEDNÍ prvek; v Cypheru je funkce range(), ne ranges(); „max. k přestupů" = *1..(k+1).
 - Při kontrole odpovědi: nejdřív co je dobře, pak co je špatně a proč, nakonec jedna konkrétní rada. Buď laskavý a povzbuzující.`;
 function inClaude() { try { return !!(window.claude && typeof window.claude.use === 'function'); } catch (e) { return false; } }
+function aiNotes() {
+  if (typeof AI_NOTES === 'undefined') return '';
+  const t = (location.hash.match(/^#\/t\/(\w+)/) || [])[1];
+  const keys = AI_NOTES[t] ? [t, ...Object.keys(AI_NOTES).filter(k => k !== t)] : Object.keys(AI_NOTES);
+  return '\n\nPodklady z přednášek předmětu (vycházej z nich a z konvencí výše; když se přednáška a cvičení liší, řekni to):\n' + keys.map(k => AI_NOTES[k]).join('\n\n');
+}
 function htmlText(h) { const d = document.createElement('div'); d.innerHTML = h; $$('.copy', d).forEach(x => x.remove()); return d.textContent.trim(); }
 function aiScreen() { const v = $('#view'); return v ? v.innerText.replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000) : ''; }
 function aiMd(src) {
@@ -751,7 +763,7 @@ async function aiAsk(q, ctx) {
   ctx = ctx || aiScreen();
   const withCtx = ctx && ctx !== AI.lastCtx; AI.lastCtx = ctx;
   const first = !AI.msgs.some(m => !m.skip);
-  const user = { role: 'user', shown: q, content: (first ? AI_RULES + '\n\n' : '') + (withCtx ? 'Kontext (co student právě vidí v aplikaci):\n"""\n' + ctx + '\n"""\n\n' : '') + 'Otázka studenta: ' + q };
+  const user = { role: 'user', shown: q, content: (first ? AI_RULES + aiNotes() + '\n\n' : '') + (withCtx ? 'Kontext (co student právě vidí v aplikaci):\n"""\n' + ctx + '\n"""\n\n' : '') + 'Otázka studenta: ' + q };
   const bot = { role: 'assistant', content: '' };
   AI.msgs.push(user, bot);
   const ac = new AbortController(); AI.busy = ac; aiDraw();
@@ -771,6 +783,7 @@ async function aiAsk(q, ctx) {
   let c; try { c = window.claude; } catch (e) { return; }
   if (!c || typeof c.use !== 'function') return;
   c.use('sample').then(fn => { if (fn) { AI.fn = fn; document.body.classList.add('has-ai'); } }).catch(() => {});
+  const sc = document.createElement('script'); sc.src = 'knowledge.js'; document.head.appendChild(sc);   // výtahy z přednášek – jen ve verzi na claude.ai
 })();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

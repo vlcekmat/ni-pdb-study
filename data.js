@@ -187,3 +187,48 @@ const AIRPORT_GRAPH = {
   edges: [['sf','la',50],['la','sf',50],['sf','ch',250],['ch','sf',250],['da','sf',300],['sf','da',300],['ch','da',100],['da','ch',100],['ch','ny',250],['ny','ch',250],['ny','da',225],['da','ny',225],['da','la',200],['la','da',200]]
 };
 
+
+/* ===================== Vizuální pomocníci pro výpočty (ADHD-friendly) ===================== */
+// Barevné symboly: každá veličina má vždy stejnou barvu (n modrá, b zelená, p oranžová, I fialová, M růžová, k tyrkysová, f žlutá)
+const K = (t, s) => `<span class="k k-${t}">${s}</span>`;
+const fmtN = v => typeof v === 'number' ? v.toLocaleString('cs-CZ') : v;
+const RES = x => `<span class="res">${fmtN(x)}</span>`;
+const sym = {
+  n: (r = 'R') => K('n', `n<sub>${r}</sub>`), b: (r = 'R') => K('b', `b<sub>${r}</sub>`), p: (r = 'R') => K('p', `p<sub>${r}</sub>`),
+  I: (x = 'A,R') => K('i', x ? `I(${x})` : 'I'), M: () => K('m', 'M'), k: () => K('k', 'k'), bI: () => K('b', 'b<sub>I</sub>'), fI: () => K('f', 'f<sub>I</sub>'), V: () => K('v', 'V(A,R)')
+};
+const LEGEND = () => `<div class="legend">🎨 <b>Barvy veličin:</b> ${sym.n()} řádky · ${sym.b()} řádků na stránku · ${sym.p()} stránky · ${sym.I('')} hloubka indexu · ${sym.fI()} větvení · ${sym.M()} paměť · ${sym.k()} vyhovující řádky</div>`;
+// Výpočet krok za krokem: [[popis, vzorec s dosazením, výsledek?], ...]
+const CALC = (title, steps) => `<div class="calc">${title ? `<div class="calc-t">🧮 ${title}</div>` : ''}${steps.map((s, i) => `<div class="calc-s"><span class="calc-n">${i + 1}</span><div><div class="calc-l">${s[0]}</div><div class="calc-f">${s[1]}${s[2] !== undefined ? ` = ${RES(s[2])}` : ''}</div></div></div>`).join('')}</div>`;
+// Pruhové porovnání cen: items [[popis, hodnota]], nejlevnější dostane ⭐
+const BARS = (items, o = {}) => {
+  const vals = items.map(x => x[1]), max = Math.max(...vals), best = Math.min(...vals);
+  const sc = v => o.log ? Math.log10(v + 1) / Math.log10(max + 1) : v / max;
+  return `<div class="bars">${o.title ? `<div class="calc-t">📊 ${o.title}</div>` : ''}${items.map(([l, v]) => `<div class="bar-row${v === best ? ' best' : ''}"><div class="bar-l">${l}</div><div class="bar-t"><i style="width:${Math.max(sc(v) * 100, 1.5).toFixed(1)}%"></i></div><div class="bar-v">${v === best ? '⭐ ' : ''}${fmtN(v)}</div></div>`).join('')}${o.log ? '<div class="bar-note">délka pruhu je v logaritmickém měřítku (jinak by malá čísla nebyla vidět)</div>' : ''}</div>`;
+};
+// Skládaný pruh: z čeho se cena skládá
+const STACK = (parts, title) => { const tot = parts.reduce((a, x) => a + x[1], 0); return `<div class="bars">${title ? `<div class="calc-t">🧱 ${title}</div>` : ''}<div class="stack">${parts.map(([l, v], i) => `<i class="st${i % 5}" style="flex:${v}" title="${l}: ${v}"></i>`).join('')}</div><div class="stack-l">${parts.map(([l, v], i) => `<span><b class="dot st${i % 5}"></b>${l}: <b>${fmtN(v)}</b></span>`).join('')}<span>= celkem ${RES(tot)}</span></div></div>`; };
+// Postupné kroky (recept)
+const FLOW = items => `<div class="flow">${items.map((x, i) => `${i ? '<span class="flow-a">→</span>' : ''}<span class="flow-i">${x}</span>`).join('')}</div>`;
+// Stránka jako krabice na řádky
+const PAGE = (b, label) => `<div class="pagevis"><div class="page-box">${'<i></i>'.repeat(Math.min(b, 80))}${b > 80 ? '<span>…</span>' : ''}</div><div class="muted" style="font-size:.85rem">${label || `1 stránka = ${b} řádků`}</div></div>`;
+// B+ strom: kolik úrovní je potřeba, aby f^I ≥ n
+const TREE = (n, f) => {
+  const rows = []; let cap = 1, lvl = 0;
+  while (cap < n) { cap *= f; lvl++; rows.push({ lvl, cap, ok: cap >= n }); }
+  return `<div class="tree"><div class="calc-t">🌳 Proč ${sym.I('')} = ${lvl}? Každá úroveň znásobí dosah ${f}×</div>${rows.map((r, i) => `<div class="tree-r"><span class="tree-lv">úroveň ${r.lvl}</span><div class="tree-bar" style="min-width:${(18 + 82 * (i + 1) / rows.length).toFixed(0)}%">${f}<sup>${r.lvl}</sup> = ${fmtN(r.cap)} klíčů</div><span>${r.ok ? `✅ ≥ ${fmtN(n)}` : `❌ < ${fmtN(n)}`}</span></div>`).join('')}</div>`;
+};
+// Paměť pro nested loops: 1 výstup, 1 vnitřní, M−2 vnější
+const MEM = M => `<div class="mem"><div class="calc-t">🧠 Paměť ${sym.M()} = ${M} stránek</div><div class="mem-row">${'<i class="m-out">výstup</i><i class="m-in">vnitřní</i>' + '<i class="m-outer">vnější</i>'.repeat(Math.max(M - 2, 0))}</div></div>`;
+// Nested loops: vnější relace po dávkách, každá dávka = jedno čtení vnitřní
+const NLVIS = (pO, pIn, M) => {
+  const c = Math.max(M - 2, 1), chunks = Math.ceil(pO / c), show = Math.min(chunks, 6);
+  return `<div class="nlvis"><div class="calc-t">🔁 Vnější (${pO} str.) po ${c} stránkách → ${chunks} dávek, za každou se celá vnitřní (${pIn} str.) přečte znovu</div>${Array.from({ length: show }, (_, i) => `<div class="nl-r"><span class="nl-chunk">${'<i></i>'.repeat(Math.min(c, pO - i * c, 8))}</span><span class="flow-a">×</span><span class="nl-inner">čtení vnitřní: ${fmtN(pIn)}</span></div>`).join('')}${chunks > show ? `<div class="muted">… a dalších ${chunks - show} dávek</div>` : ''}</div>`;
+};
+// Externí řazení: běhy v jednotlivých průchodech
+const RUNS = (p, M) => {
+  const seq = [Math.ceil(p / M)]; while (seq[seq.length - 1] > 1) seq.push(Math.ceil(seq[seq.length - 1] / (M - 1)));
+  return `<div class="runs"><div class="calc-t">🗂️ ${fmtN(p)} stránek, ${sym.M()} = ${M}: každý čtvereček = jeden seřazený běh</div>${seq.map((r, i) => `<div class="run-r"><span class="run-l">${i === 0 ? 'průchod 0 (seřaď po ' + M + ')' : 'průchod ' + i + ' (slučuj po ' + (M - 1) + ')'}</span><span class="run-sq">${'<i></i>'.repeat(Math.min(r, 60))}${r > 60 ? '…' : ''}</span><b>${fmtN(r)}</b></div>`).join('')}<div class="calc-f" style="margin-top:6px">${seq.length} průchody × 2 (čtení + zápis) × ${fmtN(p)} = ${RES(2 * seq.length * p)}</div></div>`;
+};
+// Clusterovaný vs neclusterovaný: kde leží hledané řádky
+const SCATTER = () => { const hitU = new Set([1, 4, 6, 9, 11, 14, 17, 19]), hitC = new Set([6, 7]); const row = h => Array.from({ length: 20 }, (_, i) => `<i class="${h.has(i) ? 'hit' : ''}"></i>`).join(''); return `<div class="scatter"><div class="calc-t">📦 Stejných 8 řádků na disku (čtvereček = stránka)</div><div class="sc-r"><span>neclusterovaný</span><div>${row(hitU)}</div><b>8 stránek</b></div><div class="sc-r"><span>cluster</span><div>${row(hitC)}</div><b>2 stránky</b></div></div>`; };

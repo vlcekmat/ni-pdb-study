@@ -8,141 +8,169 @@ const TOPICS = {
 
 const LESSONS = {};
 
+const { n: sn, b: sb, p: sp, I: sI, M: sM, k: sk, bI: sbI, fI: sfI, V: sV } = sym;
 LESSONS.sql = [
 { t: 'Co po tobě písemka chce', min: 2, html: `
-<div class="tldr">9 bodů. Dostaneš statistiky tabulek → dopočítáš chybějící → odhadneš cenu (v I/O operacích se stránkami) dotazu nebo plánu → navrhneš alternativní plán.</div>
-<p>Podle stránky cvičení vypadá SQL příklad takto:</p>
-<ol><li><b>Dopočtěte chybějící charakteristiky</b> – b<sub>R</sub>, p<sub>R</sub>, I(A,R) …</li>
-<li><b>Odhadněte cenu prováděcího plánu</b> – celého plánu nebo dílčího kroku (řazení, join…)</li>
-<li><b>Navrhněte dva alternativní prováděcí plány</b> a odhadněte jejich cenu.</li></ol>
-<div class="tip">Vyučující doslova píše: <i>„nebojte se improvizovat"</i>. Když se objeví operace, kterou jsme neprocvičovali (např. <code>UNION</code>), napiš, jak si výpočet představuješ, a dej odhad. Postup &gt; přesné číslo.</div>
-<div class="tip">Cena = počet <b>I/O operací se stránkami (bloky)</b>, většinou jen <b>čtení</b>. Pokud mezivýsledek materializuješ, počítá se i jeho zápis.</div>`,
+<div class="tldr">9 bodů. Recept má vždy 3 kroky:</div>
+${FLOW(['① dopočti statistiky (' + sb() + ', ' + sp() + ', ' + sI() + ')', '② spočti cenu plánu', '③ navrhni 2 jiné plány + jejich cenu'])}
+<div class="tip">Vyučující doslova píše: <i>„nebojte se improvizovat"</i>. Neznámá operace (např. <code>UNION</code>)? Napiš, jak si výpočet představuješ, a dej odhad. <b>Postup &gt; přesné číslo.</b></div>
+<div class="tip">Cena = počet <b>I/O operací se stránkami</b> (většinou jen čtení). Když mezivýsledek zapíšeš na disk, počítá se i zápis.</div>
+${LEGEND()}
+<p class="muted">☝️ Tyhle barvy platí v celém SQL tématu – stejná barva = stejná veličina.</p>`,
   check: { q: 'V čem měříme cenu?', opts: ['Počet zpracovaných řádků', 'Počet I/O operací se stránkami (bloky)', 'Milisekundy CPU'], a: 1, why: 'Vždy I/O se stránkami – disk čte celé bloky, ne řádky.' } },
 
 { t: 'Značení (naučit se těchhle 10 symbolů)', min: 3, html: `
-<div class="tldr">n = řádky, b = řádků na stránku, p = stránky. Zbytek se týká indexů a paměti.</div>
+<div class="tldr">${sn()} = řádky, ${sb()} = řádků na stránku, ${sp()} = stránky. Zbytek se týká indexů a paměti.</div>
 <table><tr><th>Symbol</th><th>Význam</th><th>Pomůcka</th></tr>
-<tr><td>n<sub>R</sub></td><td>počet n-tic (řádků) relace R</td><td><b>n</b>umber</td></tr>
-<tr><td>b<sub>R</sub></td><td>blokovací faktor = řádků na stránku</td><td>řádků na <b>b</b>lok</td></tr>
-<tr><td>p<sub>R</sub></td><td>počet stránek, které R zabírá</td><td><b>p</b>ages</td></tr>
-<tr><td>V(A,R)</td><td>počet různých hodnot A v R (kardinalita)</td><td><b>V</b>alues</td></tr>
-<tr><td>M</td><td>dostupná paměť ve stránkách</td><td><b>M</b>emory</td></tr>
+<tr><td>${sn()}</td><td>počet n-tic (řádků) relace R</td><td><b>n</b>umber</td></tr>
+<tr><td>${sb()}</td><td>blokovací faktor = kolik řádků se vejde na 1 stránku</td><td>řádků na <b>b</b>lok</td></tr>
+<tr><td>${sp()}</td><td>počet stránek, které R zabírá</td><td><b>p</b>ages</td></tr>
+<tr><td>${sV()}</td><td>počet různých hodnot A v R</td><td><b>V</b>alues</td></tr>
+<tr><td>${sM()}</td><td>dostupná paměť ve stránkách</td><td><b>M</b>emory</td></tr>
 <tr><td>BLOCKSIZE</td><td>velikost stránky (tady 4 kB = 4096 B)</td><td></td></tr>
 <tr><td>ROWAVG</td><td>průměrná délka řádku v bajtech</td><td></td></tr>
-<tr><td>b<sub>I</sub>(A,R)</td><td>kolik klíčů se vejde do <b>listu</b> indexu na A</td><td>kapacita listu</td></tr>
-<tr><td>f<sub>I</sub>(A,R)</td><td>průměrný počet následníků vnitřního uzlu B+ stromu (faktor větvení)</td><td><b>f</b>an-out</td></tr>
-<tr><td>I(A,R)</td><td>hloubka stromu indexu (počet úrovní)</td><td>výška <b>I</b>ndexu</td></tr></table>`,
+<tr><td>${sbI()}</td><td>kolik klíčů se vejde do <b>listu</b> indexu</td><td>kapacita listu</td></tr>
+<tr><td>${sfI()}</td><td>kolik potomků má vnitřní uzel B+ stromu</td><td><b>f</b>an-out</td></tr>
+<tr><td>${sI()}</td><td>hloubka stromu indexu (počet úrovní)</td><td>výška <b>I</b>ndexu</td></tr></table>
+${PAGE(12, 'Představ si: stránka = krabice, řádky = kuličky. Kolik kuliček se vejde do krabice = ' + sb() + '.')}`,
   check: { q: 'b_R znamená…', opts: ['počet bloků R', 'kolik řádků se vejde do jednoho bloku', 'faktor větvení indexu'], a: 1, why: 'b = blokovací faktor = řádků na blok. Stránky jsou p_R, větvení je f_I.' } },
 
 { t: 'Dopočet chybějících statistik', min: 4, html: `
-<div class="tldr">b<sub>R</sub> = ⌊BLOCKSIZE / ROWAVG⌋ · p<sub>R</sub> = ⌈n<sub>R</sub> / b<sub>R</sub>⌉ · I(A,R) = ⌈ log(počet ne-NULL hodnot) / log(f<sub>I</sub>) ⌉</div>
-<p><b>Řešený příklad z cvičení</b> (EMP: n=30 000, ROWAVG=60 B; DEPT: n=100, ROWAVG=100 B; indexy f<sub>I</sub>=100, b<sub>I</sub>=150; BLOCKSIZE=4096):</p>
-<table><tr><th>statistika</th><th>výpočet</th><th>výsledek</th></tr>
-<tr><td>b<sub>EMP</sub></td><td>4096/60 = 68 → vyučující píše „cca 60" (režie hlavičky bloku)</td><td>~60</td></tr>
-<tr><td>p<sub>EMP</sub></td><td>30 000 / 60</td><td>500</td></tr>
-<tr><td>I(EMP,EMPNO)</td><td>log 30 000 / log 100 = 4,48/2 = 2,24 → zaokrouhlit <b>nahoru</b></td><td>3</td></tr>
-<tr><td>b<sub>DEPT</sub></td><td>4096/100</td><td>40</td></tr>
-<tr><td>p<sub>DEPT</sub></td><td>100/40 = 2,5 → nahoru</td><td>3</td></tr>
-<tr><td>I(DEPT,DEPTNO)</td><td>log 100 / log 100</td><td>1</td></tr></table>
-<div class="tip">Základ logaritmu je jedno (je to poměr). Ručně je nejsnazší log<sub>10</sub>: log 100 = 2, log 1000 = 3, log 30 000 ≈ 4,48.</div>
-<div class="tip">Zaokrouhlování: stránky a hloubka stromu → <b>nahoru</b>. Řádky na blok → <b>dolů</b>. Napiš předpoklad – 68 i 60 jsou OK, když řekneš proč.</div>
-<p>Pro kontrolu použij <b>🧮 kalkulačku statistik</b> v záložce Kalkulačky.</p>`,
-  check: { q: 'n = 50 000 klíčů, f_I = 100. Hloubka indexu I = ?', opts: ['2', '3', '5'], a: 1, why: 'log 50 000 ≈ 4,7; 4,7/2 = 2,35 → nahoru na 3.' } },
+<div class="tldr">${sb()} = ⌊BLOCKSIZE / ROWAVG⌋ &nbsp;·&nbsp; ${sp()} = ⌈${sn()} / ${sb()}⌉ &nbsp;·&nbsp; ${sI()} = ⌈ log ${sn('')} / log ${sfI()} ⌉</div>
+<p><b>Zadání z cvičení:</b> EMP: ${sn('EMP')} = 30 000, ROWAVG = 60 B · DEPT: ${sn('DEPT')} = 100, ROWAVG = 100 B · indexy ${sfI()} = 100, ${sbI()} = 150 · BLOCKSIZE = 4096.</p>
+${CALC('EMP', [
+  ['Kolik řádků se vejde na stránku? (zaokrouhli DOLŮ – půlka řádku se nevejde)', `${sb('EMP')} = ⌊4096 / 60⌋ = 68 → vyučující bere ~60 (hlavička bloku)`, 60],
+  ['Kolik stránek tabulka zabere? (zaokrouhli NAHORU – načatá stránka je stránka)', `${sp('EMP')} = ⌈30 000 / 60⌉`, 500],
+  ['Jak hluboký je index nad EMPNO?', `${sI('EMP,EMPNO')} = ⌈log 30 000 / log 100⌉ = ⌈4,48 / 2⌉ = ⌈2,24⌉`, 3]])}
+${TREE(30000, 100)}
+${CALC('DEPT', [
+  ['Řádků na stránku', `${sb('DEPT')} = ⌊4096 / 100⌋`, 40],
+  ['Stránek', `${sp('DEPT')} = ⌈100 / 40⌉ = ⌈2,5⌉`, 3],
+  ['Hloubka indexu', `${sI('DEPT,DEPTNO')} = log 100 / log 100`, 1]])}
+<div class="tip">Zaokrouhlování: ${sp()} a ${sI('')} → <b>nahoru</b>. ${sb()} → <b>dolů</b>. Napiš předpoklad – 68 i 60 jsou OK, když řekneš proč.</div>
+<div class="tip">Logaritmus ručně: log 100 = 2, log 1000 = 3, log 30 000 ≈ 4,48. Nebo jen násob ${sfI()}: 100 → 10 000 → 1 000 000 – kolikrát musíš násobit, než přeskočíš ${sn('')}? To je ${sI('')}.</div>`,
+  check: { q: 'n = 50 000 klíčů, f_I = 100. Hloubka indexu I = ?', opts: ['2', '3', '5'], a: 1, why: '100² = 10 000 < 50 000, 100³ = 1 000 000 ≥ 50 000 → 3.' } },
 
 { t: 'Selekce A = x — 6 případů', min: 4, html: `
-<div class="tldr">Přístup přes index = sestup stromem (I čtení) + načtení řádku (+1). Bez indexu = čtení celé tabulky.</div>
+<div class="tldr">Index = sestup stromem (${sI('')} čtení) + načtení řádku (+1). Bez indexu = čtení celé tabulky (${sp()}).</div>
+${FLOW(['🌳 kořen', 'uzel', 'list', '📄 datová stránka'])}
+<p class="muted" style="margin-top:-4px">Sestup unikátním indexem s ${sI('')} = 3: tři kroky stromem + 1 datová stránka = 4 I/O.</p>
 <table><tr><th>Situace</th><th>Cena</th><th>Proč</th></tr>
-<tr><td>Bez indexu, A unikátní</td><td>p<sub>R</sub>/2 (průměr) · p<sub>R</sub> (nejhorší případ)</td><td>skončím, když najdu</td></tr>
-<tr><td>Bez indexu, A neunikátní</td><td>p<sub>R</sub></td><td>musím projít vše</td></tr>
-<tr><td>Unikátní index, heap tabulka</td><td>I(A,R) + 1</td><td>sestup stromem + 1 datový blok</td></tr>
-<tr><td>Indexově organizovaná tabulka (IOT)</td><td>I(A,R)</td><td>řádek je přímo v listu</td></tr>
-<tr><td>Neunikátní index</td><td>I(A,R) + n<sub>R(A=x)</sub>  (+ další listy ⌈n<sub>x</sub>/b<sub>I</sub>⌉−1)</td><td>nejhůř je každý řádek v jiném bloku</td></tr>
-<tr><td>Složený index R[A,B], dotaz na A</td><td>I(R,(A,B)) + n<sub>R(A=x)</sub>/b<sub>I(A,B)</sub> − 1</td><td>průchod listy podle prefixu klíče</td></tr>
-<tr><td>Složený index R[A,B], A unikátní</td><td>I(R,(A,B))</td><td></td></tr></table>
-<p>Čísla z cvičení: <code>SELECT * FROM EMP WHERE EMPNO = 745</code> → bez indexu 500 (nejhorší případ), s indexem 3 + 1 = <b>4</b>. <code>DEPT WHERE DEPTNO=40</code> → 3 vs 1 + 1 = <b>2</b>.</p>`,
-  check: { q: 'Unikátní index s I = 3 nad heap tabulkou. Cena WHERE pk = 5?', opts: ['3', '4', '3 + p_R'], a: 1, why: '3 úrovně stromu + 1 datový blok = 4. (U IOT by to bylo 3.)' } },
+<tr><td>Bez indexu, A unikátní</td><td>${sp()}/2 průměr · ${sp()} nejhůř</td><td>skončím, když najdu</td></tr>
+<tr><td>Bez indexu, A neunikátní</td><td>${sp()}</td><td>musím projít vše</td></tr>
+<tr><td>Unikátní index, heap</td><td>${sI('')} + 1</td><td>strom + 1 datová stránka</td></tr>
+<tr><td>IOT</td><td>${sI('')}</td><td>řádek leží přímo v listu</td></tr>
+<tr><td>Neunikátní index</td><td>${sI('')} + ${sn('A=x')} (+ ⌈${sn('x')}/${sbI()}⌉−1 listů)</td><td>nejhůř každý řádek v jiné stránce</td></tr>
+<tr><td>Složený R[A,B], dotaz na A</td><td>${sI('')} + ${sn('A=x')}/${sbI()} − 1</td><td>průchod listy podle prefixu</td></tr>
+<tr><td>Složený R[A,B], A unikátní</td><td>${sI('')}</td><td></td></tr></table>
+${BARS([['bez indexu (nejhůř)', 500], ['unikátní index: 3 + 1', 4]], { title: 'SELECT * FROM EMP WHERE EMPNO = 745' })}
+${BARS([['bez indexu', 3], ['unikátní index: 1 + 1', 2]], { title: 'SELECT * FROM DEPT WHERE DEPTNO = 40' })}`,
+  check: { q: 'Unikátní index s I = 3 nad heap tabulkou. Cena WHERE pk = 5?', opts: ['3', '4', '3 + p_R'], a: 1, why: '3 úrovně stromu + 1 datová stránka = 4. (U IOT by to bylo 3.)' } },
 
 { t: 'Neunikátní index – kdy index prohrává', min: 3, html: `
-<div class="tldr">Nízká selektivita (hodně řádků na hodnotu) ⇒ index může být horší než full scan.</div>
-<p>Nad EMP.DEPTNO je index, V(DEPTNO,EMP)=100 ⇒ 30 000/100 = <b>300 řádků na oddělení</b>. b<sub>I</sub>=150, f<sub>I</sub>=100, I = ⌈log 300 / log 100⌉ = 2.</p>
+<div class="tldr">Hodně řádků na jednu hodnotu ⇒ index platí ~1 I/O za KAŽDÝ řádek ⇒ může být dražší než full scan.</div>
 ${C('sql', `SELECT * FROM EMP WHERE DEPTNO = 30`)}
-<p>Cena = I + (300/150 − 1) + 300 = 2 + 1 + 300 ≈ <b>303</b>.</p>
-<p>V nejhorším případě ukazuje každé ROWID do jiného bloku → 300 čtení. Full scan = 500. Těsné! Při 600 řádcích na hodnotu by index už prohrál.</p>
-<div class="tip">Pravidlo palce: neclusterovaný index platí ~1 I/O <b>za každý nalezený řádek</b>. Scan platí 1 I/O <b>za stránku</b> (≈ b<sub>R</sub> řádků). Index tedy vyhraje jen když nalezených řádků &lt; p<sub>R</sub>.</div>`,
+${CALC('Index nad EMP.DEPTNO (' + sV() + ' = 100, ' + sbI() + ' = 150, ' + sfI() + ' = 100)', [
+  ['Kolik řádků má jedno oddělení?', `${sn('EMP')} / ${sV()} = 30 000 / 100`, 300],
+  ['Hloubka indexu', `${sI('')} = ⌈log 300 / log 100⌉`, 2],
+  ['Listy navíc (300 klíčů, do listu se jich vejde 150)', `300 / ${sbI()} − 1`, 1],
+  ['Data – nejhůř každý řádek v jiné stránce', `${sn('DEPTNO=30')}`, 300],
+  ['Celkem', `2 + 1 + 300`, 303]])}
+${BARS([['index', 303], ['full scan', 500], ['index, kdyby to bylo 600 řádků', 603]], { title: 'Těsná výhra indexu' })}
+<div class="tip">Pravidlo palce: index vyhraje, jen když <b>vyhovujících řádků &lt; ${sp()}</b>. Scan platí 1 I/O za stránku (≈ ${sb()} řádků naráz), index 1 I/O za řádek.</div>`,
   check: { q: 'p_R = 500, neclusterovaný index by vrátil 2 000 řádků. Lepší plán?', opts: ['Použít index', 'Full table scan', 'Je to stejné'], a: 1, why: '~2 000 I/O přes index vs 500 pro scan.' } },
 
 { t: 'Rozsahové dotazy: neclusterovaný vs clusterovaný', min: 4, html: `
-<div class="tldr">Cena rozsahu = sestup (I) + průchod listy (k/b<sub>I</sub>) + data: k řádků (neclusterovaný) nebo k/b<sub>R</sub> stránek (clusterovaný).</div>
-<table><tr><th>Dotaz (EMP, p=500, I=3, b<sub>I</sub>=150, b<sub>R</sub>=60)</th><th>bez indexu</th><th>neclusterovaný index</th><th>cluster index</th></tr>
-<tr><td><code>EMPNO &gt; 150</code> (29 850 řádků)</td><td><b>500</b> ✅</td><td>3 + 199 + 29 850 = 30 052</td><td>3 + 199 + 498 ≈ 696</td></tr>
-<tr><td><code>EMPNO &lt; 151</code> (150 řádků)</td><td>500</td><td>3 + 1 + 150 = 153</td><td>3 + 1 + 150/60 ≈ <b>7</b> ✅</td></tr></table>
-<p>Počet vyhovujících řádků k odhadneme z MIN/MAX za předpokladu <b>rovnoměrného rozdělení</b>: k ≈ (MAX − hranice) nebo (hranice − MIN) pro klíče 1..30 000.</p>
-<p><b>Dotaz jen nad indexem</b> (<code>SELECT A FROM R WHERE A &lt; x</code>, polovina rozsahu): I + p<sub>I</sub>/2 — tabulky se vůbec nedotkneme. Přes index na data pro polovinu řádků: I + p<sub>I</sub>/2 + n<sub>R</sub>/2.</p>
+<div class="tldr">Rozsah = sestup (${sI('')}) + listy (${sk()}/${sbI()}) + data: ${sk()} stránek (neclusterovaný) nebo ${sk()}/${sb()} stránek (cluster).</div>
+${SCATTER()}
+<p>Cluster = data seřazená podle klíče → sousední klíče leží ve stejné stránce. Neclusterovaný = řádky rozházené → skoro každý řádek = jiná stránka.</p>
+${CALC('EMPNO &gt; 150 (klíče 1..30 000 rovnoměrně, ' + sp() + ' = 500, ' + sI('') + ' = 3, ' + sbI() + ' = 150, ' + sb() + ' = 60)', [
+  ['Kolik řádků vyhovuje?', `${sk()} = 30 000 − 150`, 29850],
+  ['Listy indexu', `${sk()} / ${sbI()} = 29 850 / 150`, 199],
+  ['Neclusterovaný: 1 I/O za řádek', `3 + 199 + 29 850`, 30052],
+  ['Cluster: řádky naskládané po 60', `3 + 199 + 29 850 / 60`, 700]])}
+${BARS([['bez indexu', 500], ['neclusterovaný index', 30052], ['cluster index', 700]], { title: 'EMPNO > 150 (skoro všechno) → vyhrává scan', log: true })}
+${BARS([['bez indexu', 500], ['neclusterovaný: 3 + 1 + 150', 154], ['cluster: 3 + 1 + ⌈150/60⌉', 7]], { title: 'EMPNO < 151 (jen 150 řádků) → vyhrává cluster', log: true })}
+<p><b>Jen nad indexem</b> (<code>SELECT A FROM R WHERE A &lt; x</code>, polovina): ${sI('')} + ${sp('I')}/2 — tabulky se nedotkneme.</p>
 <div class="trap">Neclusterovaný index na široký rozsah je katastrofa (30 052 ≫ 500). Vždy porovnej s full scanem.</div>`,
   check: { q: 'Proč je cluster index na rozsahy tak levný?', opts: ['Má mělčí strom', 'Řádky se sousedními klíči leží ve stejných datových blocích', 'Cachuje tabulku'], a: 1, why: 'Clusterováno = data seřazená podle klíče, k řádků tak zabírá jen k/b_R bloků.' } },
 
 { t: 'Speciální struktury: IOT a indexovaný cluster', min: 3, html: `
-<div class="tldr">IOT: řádek leží v listu indexu → cena I. Indexovaný cluster: řádky více tabulek se stejným klíčem uložené pohromadě → join je „zdarma".</div>
-<p><b>IOT</b>: <code>SELECT * FROM EMP WHERE EMPNO = 1546</code> → cena = I(EMP,EMPNO) = <b>3</b>. (Příliš dlouhé řádky lze přesunout do zvláštního extentu.)</p>
-<p><b>Indexovaný cluster X</b> s klíčem DEPTNO, obsahuje EMP + DEPT: na klíč 1 řádek DEPT + ~300 řádků EMP, b<sub>X</sub> ≈ 60, I(X,DEPTNO) = 1.</p>
+<div class="tldr">IOT: řádek leží v listu indexu → cena ${sI('')}. Indexovaný cluster: řádky víc tabulek se stejným klíčem uložené pohromadě → join je „zdarma".</div>
+<p><b>IOT</b>: <code>SELECT * FROM EMP WHERE EMPNO = 1546</code> → cena = ${sI('EMP,EMPNO')} = ${RES(3)}.</p>
+<p><b>Indexovaný cluster X</b> s klíčem DEPTNO (EMP + DEPT pohromadě). Jedna „krabice" clusteru pro DEPTNO = 30:</p>
+<div class="xlast"><div class="grp"><i class="on">DEPT 30</i>${'<i>EMP</i>'.repeat(8)}<span class="muted">… celkem 300 × EMP</span></div></div>
 ${C('sql', `SELECT * FROM EMP E, DEPT D WHERE E.DEPTNO = D.DEPTNO AND D.DEPTNO = 30`)}
-<p>Cena = I(X) + n<sub>EMP(DEPTNO=30)</sub>/b<sub>X</sub> = 1 + 300/60 = <b>6</b>. Spojení nás nic navíc nestojí.</p>
-<p><code>SELECT * FROM EMP WHERE DEPTNO = 30</code> → také <b>6</b>. <code>WHERE EMPNO = 1745</code> (samostatný PK index) → 3 + 1 = <b>4</b>.</p>`,
+${CALC('Join přes cluster', [
+  ['Sestup indexem clusteru', `${sI('X,DEPTNO')}`, 1],
+  ['300 řádků EMP, 60 na stránku', `300 / ${sb('X')} = 300 / 60`, 5],
+  ['Celkem', '1 + 5', 6]])}
+<p><code>EMP WHERE DEPTNO = 30</code> → také ${RES(6)}. <code>WHERE EMPNO = 1745</code> (samostatný PK index) → 3 + 1 = ${RES(4)}.</p>`,
   check: { q: 'Indexovaný cluster na DEPTNO, I = 1, 300 řádků na klíč, 60 řádků/blok. Cena?', opts: ['301', '6', '5'], a: 1, why: '1 (index) + 300/60 = 5 bloků clusteru = 6.' } },
 
 { t: 'Nested loops join a paměť M', min: 5, html: `
-<div class="tldr">MENŠÍ relace jde do vnějšího cyklu. Paměť: 1 stránka výstup, 1 vnitřní relace, M−2 vnější. Cena = p<sub>R</sub> + ⌈p<sub>R</sub>/(M−2)⌉ · p<sub>S</sub>.</div>
-<table><tr><th>M</th><th>vzorec (R vnější, p<sub>R</sub> ≤ p<sub>S</sub>)</th><th>DEPT(3) ⋈ EMP(500)</th></tr>
-<tr><td>3 (minimum)</td><td>p<sub>R</sub> + p<sub>R</sub>·p<sub>S</sub></td><td>3 + 3·500 = 1503 (trik „tam a zpět": 1501)</td></tr>
-<tr><td>4</td><td>p<sub>R</sub> + ⌈p<sub>R</sub>/2⌉·p<sub>S</sub></td><td>3 + 2·500 = 1003</td></tr>
-<tr><td>≥ p<sub>R</sub>+2 = 5</td><td>p<sub>R</sub> + p<sub>S</sub></td><td>3 + 500 = 503</td></tr></table>
-<p>Zápis výsledku (pokud se počítá): n<sub>R</sub>·n<sub>S</sub> / (V(A,S) · b<sub>RS</sub>), kde b<sub>RS</sub> = spojených řádků na stránku.</p>
-<div class="tip">„Dopředu a dozadu": vnitřní relaci čti střídavě tam a zpět – stránka v úvrati už je v paměti, ušetříš 1 čtení na každou otočku.</div>
-<div class="trap">Nezapomeň na první člen p<sub>R</sub> (jedno přečtení vnější relace).</div>`,
+<div class="tldr">MENŠÍ relace jde ven. Cena = ${sp()} + ⌈${sp()} / (${sM()}−2)⌉ · ${sp('S')}</div>
+${MEM(5)}
+<p>Paměť rozdělíš: 1 stránka na výstup, 1 na čtení vnitřní relace, zbytek (${sM()}−2) naplníš vnější relací. Za každou takovou „dávku" musíš přečíst celou vnitřní relaci.</p>
+${NLVIS(3, 500, 3)}
+${CALC('DEPT (' + sp('DEPT') + ' = 3) ⋈ EMP (' + sp('EMP') + ' = 500)', [
+  [`${sM()} = 3 → 1 stránka na vnější → 3 dávky`, `3 + 3 · 500`, 1503],
+  [`${sM()} = 4 → 2 stránky na vnější → ⌈3/2⌉ = 2 dávky`, `3 + 2 · 500`, 1003],
+  [`${sM()} ≥ 5 → celá DEPT se vejde → 1 dávka`, `3 + 1 · 500`, 503]])}
+${BARS([['M = 3', 1503], ['M = 4', 1003], ['M = 5', 503], ['M = 3, ale EMP vně (špatně!)', 500 + 500 * 3]], { title: 'Víc paměti = méně opakovaného čtení' })}
+<div class="tip">„Tam a zpět": vnitřní relaci čti střídavě dopředu a dozadu – stránka v úvrati už je v paměti (−1 čtení na otočku → 1501).</div>
+<div class="trap">Nezapomeň na první člen ${sp()} (jedno přečtení vnější relace).</div>`,
   check: { q: 'p_R = 10, p_S = 250, M = 5. Cena nested loops?', opts: ['10 + 10·250 = 2510', '10 + ⌈10/3⌉·250 = 1010', '10 + 250 = 260'], a: 1, why: 'M−2 = 3 stránky pro vnější → 4 dávky → 10 + 4·250 = 1010 (plán P3 z cvičení).' } },
 
 { t: 'Externí řazení', min: 5, html: `
-<div class="tldr">běhy₀ = ⌈p/M⌉ · průchody = 1 + ⌈log<sub>M−1</sub>(běhy₀)⌉ · cena = 2 · průchody · p (každý průchod čtení + zápis)</div>
-<ol><li><b>Průchod 0</b>: načti M stránek, seřaď v paměti, zapiš běh (run) → ⌈p/M⌉ seřazených běhů.</li>
-<li><b>Slučovací průchody</b>: slučuj M−1 běhů naráz (1 stránka výstup), dokud nezbude jeden.</li></ol>
-<p><b>Cvičení</b> (M=5): T1 = 10 stránek → 2 běhy → 1 sloučení → <b>2 průchody</b> → 2·2·10 = <b>40</b>. T2 = 250 stránek → 50 běhů → 13 → 4 → 1 → <b>4 průchody</b> → 2·4·250 = <b>2000</b>.</p>
-<p>PDF poznámky: bez prioritní fronty <code>2 · (#průchodů) · p<sub>R</sub></code>; s prioritní frontou (replacement selection – běhy dlouhé ~2M, takže jich je méně) <code>2 · (#průchodů) · p<sub>R</sub> − 2M</code>.</p>
+<div class="tldr">běhy = ⌈${sp('')}/${sM()}⌉ → slučuj po ${sM()}−1, dokud nezbude 1. Cena = 2 · průchody · ${sp('')}</div>
+${FLOW(['průchod 0: načti ' + sM() + ' stránek, seřaď, zapiš běh', 'průchody 1, 2…: slučuj po ' + sM() + '−1 bězích', 'zbude 1 běh = hotovo'])}
+${RUNS(250, 5)}
+${CALC('T2 = 250 stránek, ' + sM() + ' = 5', [
+  ['Průchod 0: kolik běhů vznikne?', `⌈250 / 5⌉`, 50],
+  ['Slučuji po 4: 50 → 13 → 4 → 1', '1 + 3 slučovací průchody', 4],
+  ['Každý průchod = přečíst + zapsat všechno', `2 · 4 · 250`, 2000]])}
+${RUNS(10, 5)}
+<p>PDF poznámky: s prioritní frontou (běhy ~2${sM()} dlouhé) je cena <code>2 · průchody · p − 2M</code>.</p>
 <div class="tip">Když seřazený výstup jde rovnou do dalšího operátoru (pipelining), poslední zápis odpadá: 2·průchody·p − p.</div>`,
   check: { q: 'p = 100, M = 10. Kolik průchodů?', opts: ['1', '2', '3'], a: 2, why: '⌈100/10⌉ = 10 běhů. Slučuji po 9: 10 → 2 → 1 = 2 slučovací průchody + průchod 0 = 3.' } },
 
 { t: 'Merge join (sort-merge)', min: 3, html: `
-<div class="tldr">Seřaď oba vstupy, pak každý jednou přečti při slučování. Cena = sort(R) + sort(S) + p<sub>R</sub> + p<sub>S</sub>.</div>
-<ul><li>M = 3: ~ 2p<sub>R</sub>·log p<sub>R</sub> + 2p<sub>S</sub>·log p<sub>S</sub> + p<sub>R</sub> + p<sub>S</sub></li>
-<li>M ≥ √p<sub>S</sub>: každé řazení na 2 průchody → ~ <b>3(p<sub>R</sub> + p<sub>S</sub>)</b></li>
-<li>M &lt; √p<sub>S</sub>: záleží na počtu běhů / průchodů.</li></ul>
-<p>Cvičení plán P2: řazení T1 (40) + řazení T2 (2000) + čtení obou při slučování (10 + 250) = <b>2300</b>.</p>
-<div class="tip">Je-li vstup už seřazený podle klíče spojení (cluster index, výstup předchozího řazení) — jeho řazení nepočítáš!</div>`,
+<div class="tldr">Seřaď oba vstupy, pak je slij jedním průchodem. Cena = sort(R) + sort(S) + ${sp()} + ${sp('S')}</div>
+${STACK([['řazení T1 (10 str.)', 40], ['řazení T2 (250 str.)', 2000], ['slučování 10 + 250', 260]], 'Plán P2 z cvičení: kam jde cena?')}
+<p>👀 Skoro všechno stojí řazení velké relace. Tady se vyplatí hledat úsporu.</p>
+<ul><li>${sM()} ≥ √${sp('S')}: každé řazení na 2 průchody → ~ <b>3(${sp()} + ${sp('S')})</b></li>
+<li>${sM()} = 3: ~ 2${sp()}·log ${sp()} + 2${sp('S')}·log ${sp('S')} + ${sp()} + ${sp('S')}</li></ul>
+<div class="tip">Vstup už je seřazený podle klíče spojení (cluster index, výstup předchozího řazení)? Jeho řazení <b>nepočítáš</b>!</div>`,
   check: { q: 'Oba vstupy už jsou seřazené podle klíče spojení. Cena merge joinu?', opts: ['p_R + p_S', '3(p_R + p_S)', 'p_R · p_S'], a: 0, why: 'Není co řadit: jeden průchod každým vstupem.' } },
 
 { t: 'Prováděcí plány: příběh Sailors/Reserves', min: 6, html: `
 <div class="tldr">Posuň selekce a projekce dolů, použij indexy, menší relaci dej ven. 501 000 → ~10 I/O.</div>
 ${C('sql', `SELECT S.sname FROM Reserves R, Sailors S
 WHERE R.sid = S.sid AND R.bid = 100 AND S.rating > 5`)}
-<p>Reserves: 1000 stránek (100 řádků/stránka). Sailors: 500 stránek (80 řádků/stránka). 100 lodí, rating 1..10.</p>
-<table><tr><th>Plán</th><th>Myšlenka</th><th>Cena</th></tr>
-<tr><td>P1</td><td>nejdřív NL join (M=3), selekce + projekce za běhu</td><td>1000 + 1000·500 = <b>501 000</b></td></tr>
-<tr><td>P2</td><td>posun selekcí: scan R (1000) zápis T1 (10); scan S (500) zápis T2 (250) = 1760; merge join M=5 = 2300</td><td><b>4060</b></td></tr>
-<tr><td>P3</td><td>stejné selekce, NL join T1(10) vně, T2(250): 10 + ⌈10/3⌉·250 = 1010</td><td>1760 + 1010 = <b>2770</b></td></tr>
-<tr><td>P4</td><td>posun i projekcí (T1 = jen sid → 3 stránky; T2 = sid,sname)</td><td><b>&lt; 2000</b></td></tr>
-<tr><td>P5</td><td>cluster index na R.bid (1000 řádků ≈ 10 stránek) + hash index na S.sid (1000 přístupů)</td><td><b>≈ 1010</b></td></tr>
-<tr><td>Q2</td><td>navíc <code>R.day='8/9/94'</code>; index na R(bid,day,sid) → jen index (≈5) + S clusterovaná podle sid (≈5)</td><td><b>≈ 10</b></td></tr></table>
-<p><b>Odkud selektivita:</b> bid=100 při 100 lodích → 1/100 z 1000 stránek = 10 stránek. rating &gt; 5 z 1..10 → polovina z 500 = 250 stránek.</p>`,
+<p>Reserves: ${sp('R')} = 1000 (100 řádků/str.) · Sailors: ${sp('S')} = 500 (80 řádků/str.) · 100 lodí · rating 1..10.</p>
+${CALC('Odkud jsou velikosti po selekci?', [
+  ['bid = 100, lodí je 100 → zbude 1/100', '1000 / 100', 10],
+  ['rating > 5 ze škály 1..10 → zbude polovina', '500 / 2', 250]])}
+${BARS([['P1: NL join hned (M=3)', 501000], ['P2: selekce dolů + merge join', 4060], ['P3: selekce dolů + NL join', 2770], ['P4: i projekce dolů', 2000], ['P5: cluster + hash index', 1010], ['Q2: jen indexy', 10]], { title: 'Každý nápad zlevní plán', log: true })}
+<table><tr><th>Plán</th><th>Výpočet</th></tr>
+<tr><td>P1</td><td>1000 + 1000·500 = ${RES(501000)}</td></tr>
+<tr><td>P2</td><td>selekce 1000+10+500+250 = 1760; merge join 40+2000+260 = 2300 → ${RES(4060)}</td></tr>
+<tr><td>P3</td><td>1760 + (10 + ⌈10/3⌉·250 = 1010) → ${RES(2770)}</td></tr>
+<tr><td>P4</td><td>projekce: T1 = jen sid (3 str.), T2 = sid,sname → ${RES('< 2000')}</td></tr>
+<tr><td>P5</td><td>cluster index R.bid (~10 str.) + hash index S.sid (1000 přístupů) → ${RES('≈ 1010')}</td></tr>
+<tr><td>Q2</td><td>+ <code>R.day='8/9/94'</code>; index R(bid,day,sid) ≈ 5 + S clusterovaná ≈ 5 → ${RES('≈ 10')}</td></tr></table>`,
   check: { q: 'Selekce R.bid = 100 na 1000 stránkách, 100 různých lodí (rovnoměrně). Velikost výsledku?', opts: ['100 stránek', '10 stránek', '1 stránka'], a: 1, why: '1/V = 1/100 dat → 10 stránek.' } },
 
 { t: 'Strategie na SQL příklad', min: 2, html: `
 <div class="tldr">Vzorec → čísla → výsledek → jedna věta s předpoklady. Vždy porovnej s full scanem.</div>
-<ol>
-<li>Nejdřív vyplň tabulku chybějících statistik (b, p, I). Snadné body.</li>
-<li>U každého kroku napiš <b>vzorec symbolicky</b>, pak dosaď čísla.</li>
-<li>Uveď předpoklady: rovnoměrné rozdělení, nejhorší případ, která relace je vnější, M.</li>
+${FLOW(['① tabulka statistik', '② vzorec symbolicky', '③ dosaď čísla', '④ zakroužkuj výsledek', '⑤ napiš předpoklady'])}
+<ul>
+<li>Předpoklady: rovnoměrné rozdělení, nejhorší případ, která relace je vnější, kolik je ${sM()}.</li>
 <li>Druhý plán: změň JEDNU věc (posun selekce, index, jiná metoda joinu, cluster) a přepočítej.</li>
-<li>Neznámý operátor (UNION, GROUP BY, DISTINCT)? → obvykle „přečti vstupy + seřaď kvůli duplicitám/seskupení": p<sub>1</sub> + p<sub>2</sub> + 2·průchody·(p<sub>1</sub>+p<sub>2</sub>).</li></ol>
-<div class="tip">Open book! Vytiskni si stránku 📄 Tahák z této aplikace a přines ji spolu s PDF poznámkami.</div>` }
+<li>Neznámý operátor (UNION, GROUP BY, DISTINCT)? → „přečti vstupy + seřaď kvůli duplicitám": ${sp('1')} + ${sp('2')} + 2·průchody·(${sp('1')}+${sp('2')}).</li></ul>
+<div class="tip">Na papíře si taky podtrhávej barevně: stránky jednou barvou, řádky druhou. Nejčastější chyba je smíchat řádky a stránky!</div>
+<div class="tip">Open book! Vytiskni si 📄 Tahák z této aplikace a přines ho spolu s PDF poznámkami.</div>` }
 ];
 
 LESSONS.mongo = [
@@ -332,6 +360,8 @@ MATCH path = (s {code: 'sf'})-[:DIRECT *1..5]->(d {code: 'ny'})
 RETURN [x IN nodes(path) | x.code] AS total_path,
        reduce(acc = 0, r IN relationships(path) | acc + r.price) AS total_price
 ORDER BY total_price LIMIT 3;`)}
+<div class="hops"><span class="ap">sf</span><span class="fl">─✈→</span><span class="ap tr">A</span><span class="fl">─✈→</span><span class="ap tr">B</span><span class="fl">─✈→</span><span class="ap tr">C</span><span class="fl">─✈→</span><span class="ap tr">D</span><span class="fl">─✈→</span><span class="ap">ny</span></div>
+<p class="muted" style="margin-top:-4px">5 letů (✈ = hrany) a 4 přestupy (zvýrazněná letiště). Proto „≤ 4 přestupy" = <code>*1..5</code>.</p>
 <div class="trap"><b>Hrany vs přestupy</b>: „maximálně 4 přestupy" = maximálně <b>5</b> letů = <code>*1..5</code>. Přestupy = hrany − 1.</div>
 <div class="tip">V rámci jednoho MATCH se hrana v cestě nikdy nepoužije dvakrát (<b>relationship uniqueness</b>), ale uzly se opakovat MŮŽOU (sf → la → sf → ch je platné!). Vyzkoušej v 🕸️ průzkumníku cest.</div>
 <div class="trap">Neorientované cesty <code>-[:KNOW*]-</code> se vrací do startu → přidej <code>WHERE s &lt;&gt; a</code> a <code>DISTINCT</code>.</div>`,
@@ -484,6 +514,9 @@ ${C('xml', `/airport/flights/flight[3]/tickets/ticket[last()]       (: poslední
 (//ticket)[last()]/text()
 /descendant::ticket[last()]/text()
 //ticket[not(following::ticket)]/text()`)}
+<div class="calc-t">👀 Co se vybere (tickety ve třech letech):</div>
+<div class="xlast"><span style="align-self:center;min-width:9em"><code>//ticket[last()]</code></span><div class="grp">&lt;tickets&gt; <i>t</i><i>t</i><i class="on">t</i></div><div class="grp">&lt;tickets&gt; <i>t</i><i class="on">t</i></div><div class="grp">&lt;tickets&gt; <i>t</i><i>t</i><i class="on">t</i></div></div>
+<div class="xlast"><span style="align-self:center;min-width:9em"><code>(//ticket)[last()]</code></span><div class="grp">&lt;tickets&gt; <i>t</i><i>t</i><i>t</i></div><div class="grp">&lt;tickets&gt; <i>t</i><i>t</i></div><div class="grp">&lt;tickets&gt; <i>t</i><i>t</i><i class="on">t</i></div></div>
 <p>Víc predikátů = AND, aplikují se zleva doprava (pozice se po každém přečíslují!):</p>
 ${C('xml', `/airport/flights/flight[@date = "2017-10-13"][aircraft/@registration = "A6-EOQ"]/line
 /airport/flights/flight[@date = "2017-10-13" and aircraft/@registration = "A6-EOQ"]/line`)}
