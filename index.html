@@ -311,6 +311,33 @@ body.light{--kn:#1d4ed8;--kb:#15803d;--kp:#c2410c;--ki:#7e22ce;--km:#be185d;--kk
 .bars,.tree,.runs,.scatter{container-type:inline-size}
 @container (max-width:460px){.bar-row,.run-r,.tree-r,.sc-r{grid-template-columns:minmax(0,1fr) auto}.bar-l,.run-l,.tree-lv,.sc-r span{grid-column:1/-1}.tree-bar{justify-self:start}}
 @media(max-width:600px){.bar-row,.run-r{grid-template-columns:minmax(0,1fr) auto}.bar-l,.run-l{grid-column:1/-1}.sc-r{grid-template-columns:minmax(0,1fr) auto}.sc-r span{grid-column:1/-1}.calc-f{font-size:1rem}}
+/* --- SQL kalkulačky --- */
+.lab{display:flex;flex-direction:column;gap:0}
+.lab-c{min-width:0}
+.lab-c h3{margin:0 0 4px}
+.lab-d{color:var(--muted);font-size:.88rem;margin:0 0 14px;line-height:1.7}
+.lab-body{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:18px;align-items:start}
+.lab-body>*{min-width:0}
+.flds{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px 12px}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fld>span{font-size:.82rem;color:var(--muted);line-height:1.6}
+.fld input[type=number]{width:100%;box-sizing:border-box}
+.fld small{font-size:.72rem;color:var(--muted);opacity:.8}
+.lab-in .btn{margin-top:12px}
+.lab-out .calc{margin:0}
+.lab-vis:empty{display:none}
+.lab-vis{margin-top:4px}
+.lab-vg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:0 14px;align-items:start}
+.lab-vg>*{min-width:0}
+.lab-err{background:color-mix(in srgb,var(--bad) 14%,transparent);border:1px solid var(--bad);border-radius:10px;padding:10px 12px}
+.lab-note{font-size:.82rem;color:var(--muted);margin:8px 0 0;line-height:1.7}
+.lab-t{margin:0;background:var(--panel2);border-radius:10px;overflow:hidden}
+.lab-t th{font-size:.78rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
+.lab-t td{line-height:1.8}
+.lab-t .num{text-align:right;font-family:var(--mono);font-weight:700;white-space:nowrap}
+.lab-t tr.best td{background:color-mix(in srgb,var(--good) 14%,transparent);font-weight:700}
+.lab-t tr.sep td{font-size:.75rem;color:var(--muted);background:var(--panel);padding:4px 10px}
+@media(max-width:760px){.lab-body{grid-template-columns:minmax(0,1fr);gap:12px}.lab-t{display:table!important;font-size:.82rem}.lab-t th,.lab-t td{padding:5px 7px}.lab-t td:nth-child(2){font-size:.78rem}}
 /* --- vizualizace Mongo / XPath --- */
 .anat,.arrvis,.docvis,.pipe,.pairs,.xtree{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0}
 .anat-row{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start}

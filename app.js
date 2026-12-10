@@ -331,66 +331,112 @@ function genProblem() {
   const text = `BLOCKSIZE = ${B} B. Relace <b>R</b>: n<sub>R</sub> = ${n}, ROWAVG = ${row} B, unikátní atribut A s B+tree indexem: f<sub>I</sub> = ${fI}, b<sub>I</sub> = ${bI}. Relace <b>S</b>: n<sub>S</sub> = ${nS}, ROWAVG = ${rowS} B. Paměť M = ${M} stránek.`;
   return { text, qs };
 }
-function renderGenerator(el, opts) {
+function renderGenerator(el, opts, fresh) {
   opts = opts || {};
-  const P = genProblem();
+  const keep = !opts.mock;                       // the practice generator remembers its problem + answers; the mock exam does not
+  if (keep && (fresh || !S.gen || !S.gen.P)) { S.gen = { P: genProblem(), vals: {}, checked: false }; save(); }
+  const P = keep ? S.gen.P : genProblem();
   el.innerHTML = `<h3 style="margin-top:0">🎲 Náhodný příklad na cenu ${opts.mock ? '' : '<span class="muted" style="font-size:.85rem;font-weight:400">(pokaždé nová čísla – neomezené procvičování)</span>'}</h3>
    <p>${P.text}</p><p class="muted" style="font-size:.85rem">Uznává se odchylka ±10 % (zaokrouhlování se liší — vyučujícímu jde o postup). Tady počítej řádků/stránku = ⌊BLOCKSIZE/ROWAVG⌋.</p>
-   <table>${P.qs.map((q, i) => `<tr><td>${i + 1}. ${q.q}</td><td style="width:140px"><input type="number" data-i="${i}"></td><td style="width:44%" class="res" id="gr-${i}"></td></tr>`).join('')}</table>
+   <table>${P.qs.map((q, i) => `<tr><td>${i + 1}. ${q.q}</td><td style="width:140px"><input type="number" data-i="${i}" value="${keep && S.gen.vals[i] != null ? S.gen.vals[i] : ''}"></td><td style="width:44%" class="res" id="gr-${i}"></td></tr>`).join('')}</table>
    <div class="row"><button class="btn" id="gcheck">Zkontrolovat</button><button class="btn ghost" id="gnew">Nový příklad</button><span id="gscore" class="big"></span></div>`;
-  $('#gnew', el).onclick = () => renderGenerator(el, opts);
-  $('#gcheck', el).onclick = () => {
+  $('#gnew', el).onclick = () => renderGenerator(el, opts, true);
+  if (keep) $$('input[data-i]', el).forEach(inp => inp.oninput = () => { S.gen.vals[inp.dataset.i] = inp.value; save(); });
+  const check = award => {
     let ok = 0;
     P.qs.forEach((q, i) => { const v = +$(`input[data-i="${i}"]`, el).value; const good = v && Math.abs(v - q.a) <= Math.max(2, 0.1 * q.a); if (good) ok++; $('#gr-' + i, el).innerHTML = (good ? '✅ ' : '❌ ') + q.s; });
     $('#gscore', el).textContent = ` ${ok}/${P.qs.length}`;
-    if (!opts.mock) { addXP(ok * 2, '🧮'); if (ok >= P.qs.length * 0.8) confetti(); }
+    if (award && !opts.mock) { addXP(ok * 2, '🧮'); if (ok >= P.qs.length * 0.8) confetti(); }
+    if (keep && !S.gen.checked) { S.gen.checked = true; save(); }
   };
+  $('#gcheck', el).onclick = () => check(true);
+  if (keep && S.gen.checked) check(false);       // coming back to an already-checked problem: show the results again, no extra XP
 }
 
 /* ===================== SQL LAB ===================== */
 function renderSqlLab(el) {
-  el.innerHTML = `
-  <div class="grid g2">
-   <div class="card"><h3>📊 Statistiky</h3>
-    <div class="row">BLOCKSIZE <input type="number" id="s_bs" value="4096"> ROWAVG <input type="number" id="s_ra" value="60"></div>
-    <div class="row" style="margin-top:6px">n<sub>R</sub> <input type="number" id="s_n" value="30000"> f<sub>I</sub> <input type="number" id="s_f" value="100"></div>
-    <div class="row" style="margin-top:6px">počet různých ne-NULL klíčů v indexu <input type="number" id="s_v" value="30000"></div>
-    <div class="out" id="s_out"></div><div id="s_vis"></div></div>
-   <div class="card"><h3>🔎 Selekce / rozsah</h3>
-    <div class="row">p<sub>R</sub> <input type="number" id="r_p" value="500"> b<sub>R</sub> <input type="number" id="r_b" value="60"></div>
-    <div class="row" style="margin-top:6px">I <input type="number" id="r_i" value="3"> b<sub>I</sub> <input type="number" id="r_bi" value="150"></div>
-    <div class="row" style="margin-top:6px">vyhovujících řádků k <input type="number" id="r_k" value="150"></div>
-    <div class="out" id="r_out"></div><div id="r_vis"></div></div>
-   <div class="card"><h3>🔁 Nested loops join</h3>
-    <div class="row">p<sub>R</sub> <input type="number" id="j_r" value="3"> p<sub>S</sub> <input type="number" id="j_s" value="500"> M <input type="number" id="j_m" value="4"></div>
-    <div class="out" id="j_out"></div><div id="j_vis"></div></div>
-   <div class="card"><h3>🗂️ Externí řazení / merge join</h3>
-    <div class="row">p <input type="number" id="o_p" value="250"> M <input type="number" id="o_m" value="5"></div>
-    <div class="row" style="margin-top:6px">(pro merge join) druhý vstup p<sub>2</sub> <input type="number" id="o_p2" value="10"></div>
-    <div class="out" id="o_out"></div><div id="o_vis"></div></div>
+  const F = (id, label, val, hint) => `<label class="fld"><span>${label}</span><input type="number" id="${id}" value="${val}" min="0">${hint ? `<small>${hint}</small>` : ''}</label>`;
+  el.innerHTML = `${LEGEND()}<div class="lab">
+   <section class="card lab-c"><h3>📊 Statistiky</h3><p class="lab-d">Z BLOCKSIZE, ROWAVG a počtu řádků spočítá ${sym.b()}, ${sym.p()} a hloubku indexu ${sym.I('')}.</p>
+    <div class="lab-body"><div class="lab-in"><div class="flds">
+      ${F('s_bs', 'BLOCKSIZE (B)', 4096)}${F('s_ra', 'ROWAVG (B)', 60)}${F('s_n', sym.n() + ' řádků', 30000)}${F('s_f', sym.fI() + ' větvení', 100)}${F('s_v', 'různých klíčů', 30000, 'ne-NULL hodnoty v indexu')}
+    </div></div><div class="lab-out" id="s_out"></div></div><div class="lab-vis" id="s_vis"></div></section>
+
+   <section class="card lab-c"><h3>🔎 Selekce / rozsah</h3><p class="lab-d">Porovná full scan a přístupy přes index pro ${sym.k()} vyhovujících řádků.</p>
+    <div class="lab-body"><div class="lab-in"><div class="flds">
+      ${F('r_p', sym.p() + ' stránek', 442)}${F('r_b', sym.b() + ' řádků/str.', 68)}${F('r_i', sym.I('') + ' hloubka', 3)}${F('r_bi', sym.bI() + ' klíčů/list', 150)}${F('r_k', sym.k() + ' shod', 150)}
+    </div><button class="btn ghost small" id="r_take">⤴ převzít ${sym.p()}, ${sym.b()}, ${sym.I('')} ze Statistik</button></div>
+    <div class="lab-out" id="r_out"></div></div><div class="lab-vis" id="r_vis"></div></section>
+
+   <section class="card lab-c"><h3>🔁 Nested loops join</h3><p class="lab-d">Bloková varianta: 1 stránka na výstup, 1 na vnitřní relaci, zbytek (${sym.M()} − 2) pro vnější.</p>
+    <div class="lab-body"><div class="lab-in"><div class="flds">
+      ${F('j_r', sym.p('R') + ' stránek', 3)}${F('j_s', sym.p('S') + ' stránek', 500)}${F('j_m', sym.M() + ' paměť', 4, 'stránek, ≥ 3')}
+    </div></div><div class="lab-out" id="j_out"></div></div><div class="lab-vis" id="j_vis"></div></section>
+
+   <section class="card lab-c"><h3>🗂️ Externí řazení / merge join</h3><p class="lab-d">Průchod 0 vytvoří běhy po ${sym.M()} stránkách, další průchody slučují po ${sym.M()} − 1.</p>
+    <div class="lab-body"><div class="lab-in"><div class="flds">
+      ${F('o_p', sym.p() + ' stránek', 250)}${F('o_m', sym.M() + ' paměť', 5, 'stránek, ≥ 3')}${F('o_p2', sym.p('S') + ' stránek', 10, 'druhý vstup merge joinu')}
+    </div></div><div class="lab-out" id="o_out"></div></div><div class="lab-vis" id="o_vis"></div></section>
   </div>`;
-  const g = id => +$('#' + id).value;
+  const g = id => +$('#' + id).value || 0;
+  const err = m => `<div class="lab-err">⚠️ ${m}</div>`;
   const calc = () => {
+    // statistiky
     const bs = g('s_bs'), ra = g('s_ra'), n = g('s_n'), f = g('s_f'), vv = g('s_v');
-    const b = Math.floor(bs / ra), p = Math.ceil(n / b), Iraw = Math.log10(vv) / Math.log10(f);
-    $('#s_out').innerHTML = `b<sub>R</sub> = ⌊${bs}/${ra}⌋ = ${b}\np<sub>R</sub> = ⌈${n}/${b}⌉ = ${p}\nI = log ${vv} / log ${f} = ${Math.log10(vv).toFixed(2)}/${Math.log10(f).toFixed(2)} = ${Iraw.toFixed(2)} → ${Math.ceil(Iraw)}`;
-    const P = g('r_p'), bR = g('r_b'), I = g('r_i'), bI = g('r_bi'), k = g('r_k');
-    const rows = [['full scan', P], ['unikátní index (k=1), heap', I + 1], ['přístup do IOT', I], ['neclusterovaný index: I + ⌈k/bI⌉ + k', I + Math.ceil(k / bI) + k], ['cluster index: I + ⌈k/bI⌉ + ⌈k/bR⌉', I + Math.ceil(k / bI) + Math.ceil(k / bR)], ['jen index: I + ⌈k/bI⌉', I + Math.ceil(k / bI)]];
-    const best = Math.min(P, rows[3][1], rows[4][1]);
-    $('#r_out').innerHTML = rows.map(([l, c]) => `${c === best ? '⭐' : '  '} ${l.padEnd(40)} ${c}`).join('\n') + '\n<span class="meta">⭐ = nejlevnější způsob, jak získat celé řádky pro k shod</span>';
+    const b = ra > 0 ? Math.floor(bs / ra) : 0, p = b > 0 ? Math.ceil(n / b) : 0, Iraw = vv > 1 && f > 1 ? Math.log10(vv) / Math.log10(f) : 0;
+    $('#s_out').innerHTML = !(b > 0) ? err('ROWAVG musí být kladné a ≤ BLOCKSIZE.') : f < 2 ? err(sym.fI() + ' musí být ≥ 2.') : CALC(null, [
+      ['řádků na stránku', `${sym.b()} = ⌊${fmtN(bs)} / ${ra}⌋`, b],
+      ['stránek relace', `${sym.p()} = ⌈${fmtN(n)} / ${b}⌉`, p],
+      ['hloubka indexu', `${sym.I('')} = ⌈log ${fmtN(vv)} / log ${f}⌉ = ⌈${Math.log10(vv).toFixed(2)} / ${Math.log10(f).toFixed(2)}⌉ = ⌈${Iraw.toFixed(2)}⌉`, Math.ceil(Iraw)]
+    ]);
+    $('#s_vis').innerHTML = b > 0 && vv > 1 && f > 1 ? `<div class="lab-vg">${PAGE(b)}${TREE(vv, f)}</div>` : '';
+    // selekce
+    const P = g('r_p'), bR = Math.max(g('r_b'), 1), I = g('r_i'), bI = Math.max(g('r_bi'), 1), k = g('r_k');
+    const lf = Math.ceil(k / bI);
+    const rows = [
+      ['full scan', `${sym.p()}`, P, true],
+      ['neclusterovaný index', `${sym.I('')} + ⌈${sym.k()}/${sym.bI()}⌉ + ${sym.k()} = ${I} + ${lf} + ${k}`, I + lf + k, true],
+      ['cluster index', `${sym.I('')} + ⌈${sym.k()}/${sym.bI()}⌉ + ⌈${sym.k()}/${sym.b()}⌉ = ${I} + ${lf} + ${Math.ceil(k / bR)}`, I + lf + Math.ceil(k / bR), true],
+      ['jen index (index-only)', `${sym.I('')} + ⌈${sym.k()}/${sym.bI()}⌉ = ${I} + ${lf}`, I + lf],
+      ['unikátní index, k = 1 (heap)', `${sym.I('')} + 1`, I + 1],
+      ['přístup do IOT', `${sym.I('')}`, I]
+    ];
+    const best = Math.min(...rows.filter(r => r[3]).map(r => r[2]));
+    $('#r_out').innerHTML = `<table class="lab-t"><thead><tr><th>způsob</th><th>vzorec</th><th>cena</th></tr></thead><tbody>${rows.map(([l, fm, c, full], i) =>
+      `${i === 3 ? '<tr class="sep"><td colspan="3">jiné situace (nevrací celé řádky / jen k = 1)</td></tr>' : ''}<tr class="${full && c === best ? 'best' : ''}"><td>${full && c === best ? '⭐ ' : ''}${l}</td><td>${fm}</td><td class="num">${fmtN(c)}</td></tr>`).join('')}</tbody></table>
+      <p class="lab-note">⭐ = nejlevnější způsob, jak získat celé řádky pro ${sym.k()} = ${fmtN(k)} shod.</p>`;
+    $('#r_vis').innerHTML = BARS(rows.filter(r => r[3]).map(r => [r[0], r[2]]), { title: 'Celé řádky pro k = ' + fmtN(k), log: true });
+    // nested loops
     const r = g('j_r'), s = g('j_s'), M = g('j_m'), o = Math.min(r, s), in_ = Math.max(r, s);
-    const chunks = Math.ceil(o / Math.max(M - 2, 1));
-    $('#j_out').innerHTML = M < 3 ? '<span class="err">M musí být ≥ 3</span>' : `vnější = menší relace (${o} stránek), vnitřní = ${in_} stránek\npaměť: 1 výstup + 1 vnitřní + ${M - 2} vnější stránky\nvnější čtena v ⌈${o}/${M - 2}⌉ = ${chunks} dávkách\ncena = ${o} + ${chunks}·${in_} = <b>${o + chunks * in_}</b>${M >= o + 2 ? '\n(M ≥ p_R + 2 → každá relace se čte jednou)' : ''}\n<span class="meta">opačné pořadí by stálo ${in_ + Math.ceil(in_ / Math.max(M - 2, 1)) * o}</span>`;
+    if (M < 3) { $('#j_out').innerHTML = err(sym.M() + ' musí být ≥ 3.'); $('#j_vis').innerHTML = ''; }
+    else {
+      const chunks = Math.ceil(o / (M - 2)), cost = o + chunks * in_, rev = in_ + Math.ceil(in_ / (M - 2)) * o;
+      $('#j_out').innerHTML = CALC(null, [
+        ['vnější = menší relace', `vnější ${fmtN(o)} str., vnitřní ${fmtN(in_)} str.`],
+        ['počet dávek vnější relace', `⌈${fmtN(o)} / (${sym.M()} − 2)⌉ = ⌈${fmtN(o)} / ${M - 2}⌉`, chunks],
+        ['cena = vnější + dávky · vnitřní', `${fmtN(o)} + ${chunks} · ${fmtN(in_)}`, cost]
+      ]) + `<p class="lab-note">${M >= o + 2 ? `${sym.M()} ≥ menší + 2 → obě relace se čtou jen jednou. ` : ''}Opačné pořadí by stálo ${fmtN(rev)}.</p>`;
+      $('#j_vis').innerHTML = `<div class="lab-vg">${MEM(Math.min(M, 14))}${NLVIS(o, in_, M)}</div>`;
+    }
+    // řazení
     const p1 = g('o_p'), Mo = g('o_m'), p2 = g('o_p2');
-    const sortInfo = p => { const seq = [Math.ceil(p / Mo)]; while (seq[seq.length - 1] > 1) seq.push(Math.ceil(seq[seq.length - 1] / (Mo - 1))); const passes = seq.length; return { seq, passes, cost: 2 * passes * p }; };
-    const a = sortInfo(p1), b2 = sortInfo(p2);
-    $('#o_out').innerHTML = Mo < 3 ? '<span class="err">M musí být ≥ 3</span>' : `průchod 0: ⌈${p1}/${Mo}⌉ = ${a.seq[0]} běhů; slučuje se po M−1 = ${Mo - 1}\nběhy: ${a.seq.join(' → ')}\nprůchodů = ${a.passes}\ncena řazení = 2·${a.passes}·${p1} = <b>${a.cost}</b>\n\nmerge join = sort(${p1}) + sort(${p2}) + ${p1} + ${p2}\n          = ${a.cost} + ${b2.cost} + ${p1 + p2} = <b>${a.cost + b2.cost + p1 + p2}</b>`;
-    try {
-      $('#s_vis').innerHTML = b > 0 && vv > 1 && f > 1 ? PAGE(b) + TREE(vv, f) : '';
-      $('#r_vis').innerHTML = BARS([['full scan', P], ['neclusterovaný index', I + Math.ceil(k / bI) + k], ['cluster index', I + Math.ceil(k / bI) + Math.ceil(k / bR)]], { title: 'Celé řádky pro k = ' + k, log: true });
-      $('#j_vis').innerHTML = M >= 3 ? MEM(Math.min(M, 14)) + NLVIS(o, in_, M) : '';
-      $('#o_vis').innerHTML = Mo >= 3 && p1 > 0 ? RUNS(p1, Mo) : '';
-    } catch (e) { }
+    if (Mo < 3 || p1 < 1) { $('#o_out').innerHTML = err(sym.M() + ' musí být ≥ 3 a ' + sym.p() + ' ≥ 1.'); $('#o_vis').innerHTML = ''; }
+    else {
+      const sortInfo = pp => { if (pp < 1) return { seq: [0], passes: 0, cost: 0 }; const seq = [Math.ceil(pp / Mo)]; while (seq[seq.length - 1] > 1) seq.push(Math.ceil(seq[seq.length - 1] / (Mo - 1))); return { seq, passes: seq.length, cost: 2 * seq.length * pp }; };
+      const a = sortInfo(p1), b2 = sortInfo(p2);
+      $('#o_out').innerHTML = CALC(null, [
+        ['běhy po průchodu 0', `⌈${fmtN(p1)} / ${Mo}⌉`, a.seq[0]],
+        [`slučování po ${sym.M()} − 1 = ${Mo - 1}`, `běhy: ${a.seq.join(' → ')} ⇒ ${a.passes} ${a.passes === 1 ? 'průchod' : a.passes < 5 ? 'průchody' : 'průchodů'}`],
+        ['cena řazení = 2 · průchody · p', `2 · ${a.passes} · ${fmtN(p1)}`, a.cost],
+        ['merge join = sort(R) + sort(S) + p_R + p_S', `${fmtN(a.cost)} + ${fmtN(b2.cost)} + ${fmtN(p1)} + ${fmtN(p2)}`, a.cost + b2.cost + p1 + p2]
+      ]);
+      $('#o_vis').innerHTML = RUNS(p1, Mo);
+    }
+  };
+  $('#r_take').onclick = () => {
+    const bs = g('s_bs'), ra = g('s_ra'), n = g('s_n'), f = g('s_f'), vv = g('s_v'), b = Math.floor(bs / ra);
+    if (!(b > 0) || f < 2 || vv < 2) return toast('Nejdřív vyplň Statistiky.');
+    $('#r_p').value = Math.ceil(n / b); $('#r_b').value = b; $('#r_i').value = Math.ceil(Math.log10(vv) / Math.log10(f)); calc();
   };
   $$('input', el).forEach(i => i.oninput = calc); calc();
 }
